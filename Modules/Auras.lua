@@ -155,6 +155,7 @@ local TARGET_COLUMNS, TARGET_MAX = 8, 32
 -----------------------------------------------------------------------------
 local GAP = 3
 local GROUP_MAX = 16
+local AURA_ROW_STRATA = "LOW"      -- the unit frames are on MEDIUM
 
 -- Out of sight (far away) the client doesn't know who cast an aura: "PLAYER" and
 -- "!PLAYER" then both take every aura, and with a group for my own auras next to
@@ -400,6 +401,12 @@ end
 function buildContainer(c, f, yOffset, shape)
     shape = shape or shapeOf(f)
     c:SetParent(f)
+    -- The aura row of the player / target / focus frame lies one layer under the unit frames. A focus (or target)
+    -- frame placed next to the party hangs its buff / debuff icons over the party members; an icon under the cursor
+    -- is not a party member, so mouseover heals went nowhere on the members it covered, on and off with the focus's
+    -- auras (2026-11-29 user: "마우스오버로 되는 파티원 있고 안되는 파티원이 있고 ... 전투 끝나니깐 되긴하던데 전투
+    -- 중에는 됐다 안됐다"). Under the unit frames, a covered icon is hidden and the member takes the cursor.
+    pcall(c.SetFrameStrata, c, AURA_ROW_STRATA)
     c:ClearAllPoints()
     c:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, -(yOffset or 4))
     c:SetSize(1, 1)
@@ -416,10 +423,15 @@ function buildContainer(c, f, yOffset, shape)
     local groups = groupsFor(f, shape)
     for _, g in ipairs(groups) do
         local gs = groupSize(g, size)
+        local init = makeInitializer(f, g.debuff, false, g.big and gs or nil)
         c:AddAuraGroup(g.key, g.filter, {
             maxFrameCount = GROUP_MAX,
             -- big groups get their own size; the others follow f.auraIconSize
-            initializeFrame = makeInitializer(f, g.debuff, false, g.big and gs or nil),
+            -- (the icons follow the row's layer: under the unit frames)
+            initializeFrame = function(button)
+                pcall(button.SetFrameStrata, button, AURA_ROW_STRATA)
+                init(button)
+            end,
             layout = groupLayout(gs, g.newLine),
         })
     end
@@ -447,6 +459,7 @@ function ns.CreateTargetAuras(f, yOffset)
         return
     end
     local holder = CreateFrame("Frame", nil, f)
+    holder:SetFrameStrata(AURA_ROW_STRATA)
     holder:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, -(yOffset or 4))
     holder:SetPoint("TOPRIGHT", f, "BOTTOMRIGHT", 0, -(yOffset or 4))
     holder:SetHeight(1)
