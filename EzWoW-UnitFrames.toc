@@ -22,7 +22,7 @@
 ## Notes-zhTW: 簡潔的玩家、目標、目標的目標、專注目標、寵物、隊伍與團隊框架。(/ezuf)
 ## X-License: GPL-3.0
 ## Author: ezwow-addons
-## Version: 1.0.23
+## Version: 1.0.24
 ## Category: EzWoW
 ## IconTexture: Interface\AddOns\EzWoW-UnitFrames\Media\Icon
 ## SavedVariables: EzWoW_UnitFramesDB, EzWoW_SharedData, EzWoW_ShareStore_UnitFrames

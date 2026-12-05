@@ -1,7 +1,53 @@
-# v1.0.23
+# v1.0.24
 
 ### 한국어
-- 대상·주시 대상의 버프 아이콘이 파티 프레임에 겹쳐도 파티원에게 마우스오버 주문이 들어가도록 수정했습니다.
+- 파티원 버프·디버프 아이콘 위에서 마우스오버 주문과 클릭이 그 파티원에게 가지 않던 문제를 수정했습니다. 아이콘에 마우스를 올리면 효과 툴팁이 나옵니다.
+- 보이지 않는 프레임(끈 프레임, 숨긴 기본 프레임, 편집 중인 프레임)이 클릭과 마우스오버를 가로채던 문제를 수정했습니다.
+- 프레임을 클릭할 때 마우스가 조금 움직이면 대상이 잡히지 않던 문제를 수정했습니다.
+- 전투 중 `/reload` 하면 전투가 끝날 때까지 프레임이 나오지 않던 문제를 수정했습니다.
+- 전투 중 버프·디버프 설정을 바꾸면 전투가 끝날 때까지 적용되지 않던 문제를 수정했습니다.
+- 전투 중 체력바 직업 색이 초록색으로 바뀌거나, 연계 점수와 시전 남은 시간이 보이지 않던 문제를 수정했습니다.
+- 전투 중 새로 나타난 적 이름표에 내 디버프가 나오지 않던 문제를 수정했습니다.
+- 기본 프레임을 숨기면 주술사 토템 바, 사냥꾼 소환수 만족도, 대상 선택 소리가 사라지던 문제를 수정했습니다.
+- 차단 경고가 사제 침묵, 드루이드·성기사 기술, 전사 태세와 방패를 반영하지 않던 문제를 수정했습니다.
+- 아군 이름표 설정을 끌 때 직접 바꾼 게임 설정이 덮어쓰이던 문제를 수정했습니다.
+- 클릭 시전 애드온이 이 프레임들을 쓰지 못하던 문제를 수정했습니다.
+- 아군 이름표에서 일부 플레이어(길드가 있는 사람 등)와 소환수·NPC가 게임 기본 이름으로 나오던 문제를 수정했습니다. 던전 밖에서는 아군 이름이 모두 EzWoW 모양으로 나오고, 켜 둔 동안 게임 기본 아군 이름은 숨깁니다. 플레이어 이름표도 다른 이름표만큼 멀리까지 나옵니다.
+- 아군 이름 아래 작은 줄에 길드 이름(플레이어)·주인(소환수)·칭호(NPC)가 나오고, 이름 왼쪽에 직업·소환수·NPC 기능(상인, 비행 조련사, 훈련사, 여관 주인 등) 아이콘이 붙습니다. 멀리 있어 길드를 아직 모르는 플레이어는 알게 되는 즉시 채워집니다. 설정에서 길드 이름·NPC·소환수·아이콘을 각각 끌 수 있습니다.
+- "던전 안에서 아군 이름표 숨기기"가 동작하지 않던 문제를 수정했습니다.
+- 몬스터 등급 표시를 추가했습니다. 대상·주시 대상·대상의 대상 프레임과 적 이름표에서 정예는 금색 테두리와 ★, 희귀는 은색 테두리와 ◆, 희귀 정예는 은색 테두리 안 금색 선과 ◆★, 우두머리(레벨 ?? 포함)는 빨간 테두리와 해골로 나옵니다. 설정 "몬스터 등급 표시"(프레임·이름표 각각)에서 끌 수 있습니다.
+- 내 프레임에 시전바를 추가했습니다. 대상 시전바와 같은 모양으로 프레임 위에 나오고, 켜 둔 동안 게임 기본 시전바는 숨깁니다. 설정 "내 시전바"로 끄면 기본 시전바가 바로 돌아옵니다.
+- 마나바의 흰 불꽃이 마나가 찰 때마다 처음으로 돌아가 떨리던 문제를 수정했습니다. 이제 마나를 쓰면 5초 동안 한 번만 지나갑니다(5초 규칙).
+- 말을 탄 성기사의 전투마 소환이 버프와 디버프(빨간 테두리)로 두 번 나오던 문제를 수정했습니다.
+- 파티원 역할 표시에 딜러를 추가하고, 던전 밖처럼 게임이 정한 역할이 없을 때도 특성·직업으로 탱커·치유·딜러를 표시합니다. 설정 "역할 표시 (탱·힐·딜)"로 끌 수 있습니다.
+- 아군 이름표의 파티원 이름 옆에도 역할(탱커·치유·딜러)을 표시합니다(던전 밖).
+- 공격대 프레임을 추가했습니다. 공격대에 들어가면 1~8 파티가 옆으로 나란히 나오고, 이름·역할·징표·부족 체력, 디버프(내가 해제할 수 있는 것 먼저), 얇은 마나 바, 내 대상 흰 테두리를 보여 줍니다. 켜 둔 동안 게임 기본 공격대 프레임은 숨깁니다(공격대 도구 창은 그대로). 설정 "공격대창 가로 배열"을 켜면 파티마다 한 줄로 위아래로 쌓습니다.
+- 공격대 프레임에 내가 건 지속 치유·보호막(소생·회복·재생·신의 권능: 보호막 등)을 작은 아이콘으로 표시합니다. 설정 "공격대원 내 지속 치유·보호막"으로 끌 수 있습니다.
+- 체력바에 보호막 흡수량을 표시합니다("예상 치유량·보호막 표시").
+- 파티·공격대 프레임 가운데에 준비 확인·소환·부활 표시를 추가했습니다.
 
 ### English
-- Fixed party mouseover spells when target or focus aura icons overlap a party frame.
+- Fixed mouseover spells and clicks on party buff and debuff icons not going to that party member. Hovering an icon shows its tooltip.
+- Fixed frames you can't see (turned off, hidden default frames, frames being moved) catching clicks and mouseover.
+- Fixed a click on a frame not targeting when the mouse moved slightly.
+- Fixed frames not appearing until combat ended after a `/reload` in combat.
+- Fixed buff and debuff settings changed in combat waiting until combat ended.
+- Fixed class-coloured health turning green, and combo points and cast time missing, in combat.
+- Fixed your debuffs missing on enemy nameplates that appear in combat.
+- Fixed the shaman totem bar, hunter pet happiness and target select sounds disappearing with the default frames hidden.
+- Fixed the interrupt warning ignoring priest Silence, druid and paladin abilities, and warrior stances and shields.
+- Fixed turning off friendly nameplate options overwriting game settings you changed yourself.
+- Fixed click-casting addons not being able to use these frames.
+- Fixed some friendly players (such as guild members), pets and NPCs showing the game's own names. Outside instances all friendly names use the EzWoW look, and the game's own friendly names are hidden while it is on. Player nameplates now show as far as the others.
+- Friendly names show a small line with the guild name (players), owner (pets) or title (NPCs), and an icon for the class, pet or NPC service (vendor, flight master, trainer, innkeeper ...). A far player's guild fills in as soon as it is known. Guild names, NPCs, pets and icons can each be turned off in the settings.
+- Fixed "Hide friendly plates in instances" doing nothing.
+- Added monster rank marks. On the target, focus and target of target frames and enemy nameplates, elites get a gold border and ★, rares a silver border and ◆, rare elites a silver border with a gold inner line and ◆★, and bosses (including level ??) a red border and a skull. Turn it off with "Elite, rare & boss marks" (frames and nameplates each).
+- Added a cast bar to the player frame. It shows above the frame like the target's, and the game's own cast bar is hidden while it is on. Turning off "My cast bar" brings the default bar back at once.
+- Fixed the spark on the mana bar jittering at its left end as mana refilled. It now crosses the bar once over 5 seconds after you spend mana (the 5-second rule).
+- Fixed a mounted paladin's Summon Warhorse showing twice, as a buff and as a debuff with a red border.
+- Role marks now include damage dealers, and show tank, healer or damage from talents and class even when the game gave no roles, such as outside dungeons. Turn them off with "Role marks (tank, healer, DPS)".
+- Party members' friendly nameplates now show their role (tank, healer, damage) too (outside dungeons).
+- Added raid frames. In a raid, groups 1-8 sit side by side with name, role, raid marker, missing health, debuffs (the ones you can dispel first), a thin power bar and a white border on your target. The game's raid frames are hidden while they are on (the raid tools panel stays). Turn on "Raid groups as rows" to put each group in a row, stacked.
+- Raid frames show your heals over time and shields (Renew, Rejuvenation, Regrowth, Power Word: Shield ...) as small icons. Turn it off with "Raid: my heals over time & shields".
+- Health bars show shields ("Incoming heals & shields").
+- Added ready check, summon and resurrection marks to party and raid frames.
