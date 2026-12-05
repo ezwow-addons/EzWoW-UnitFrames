@@ -3,14 +3,15 @@
 -- UI/OptionsWindow.lua : EzWoW Style Settings Window, Blizzard Launcher & Slash
 --===========================================================================
 local _, ns = ...
-local type, pairs, ipairs, tostring, pcall = type, pairs, ipairs, tostring, pcall
+local Kit = ns.Kit
+local type, ipairs, tostring, pcall = type, ipairs, tostring, pcall
 
 local UIKit = ns.UIKit
 local configFrame, optionsPanel, copyBox
 
 local function rgba(c) return c[1], c[2], c[3], c[4] or 1 end
 
-local TEXT_MODES = { "curpct", "both", "current", "percent", "deficit", "none" }
+local TEXT_MODES = ns.TEXT_MODES
 
 -----------------------------------------------------------------------------
 -- Donate Copy Modal
@@ -60,7 +61,7 @@ function ns:ToggleOptions()
     local S = ns.Style
     local db = self.db
     configFrame = CreateFrame("Frame", "EzWoWUnitFramesConfig", UIParent, "BackdropTemplate")
-    configFrame:SetSize(460, 1038)
+    configFrame:SetSize(460, 1220)
     configFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     configFrame:SetFrameStrata("FULLSCREEN_DIALOG")
     configFrame:SetToplevel(true)
@@ -74,11 +75,11 @@ function ns:ToggleOptions()
 
     -- shrink the whole window when it is taller than the screen (large UI scale, 768/900-high screens)
     local function fitToScreen()
-        local h = UIParent and UIParent:GetHeight()
-        local fh = configFrame:GetHeight()
-        if type(h) ~= "number" or h <= 0 or type(fh) ~= "number" or fh <= 0 then return end
+        local h = UIParent and Kit.Num(UIParent:GetHeight())
+        local fh = Kit.Num(configFrame:GetHeight())
+        if not h or h <= 0 or not fh or fh <= 0 then return end
         local s = math.max(0.5, math.min(1, (h - 20) / fh))
-        if math.abs((configFrame:GetScale() or 1) - s) > 0.001 then configFrame:SetScale(s) end
+        if math.abs((Kit.Num(configFrame:GetScale()) or 1) - s) > 0.001 then configFrame:SetScale(s) end
     end
 
     local top = UIKit:CreateHeader(configFrame, ns.TITLE)
@@ -98,7 +99,8 @@ function ns:ToggleOptions()
     end
 
     local checks = {}
-    -- get/set default to db[key]; after = what to refresh ("layout", "visibility" or a function)
+    -- get/set default to db[key]; after = what to refresh ("layout", "visibility",
+    -- "auras" or a function; nothing = draw every frame again)
     local function option(x, y, labelKey, get, set, after)
         local c, t = UIKit:CreateCheck(configFrame, function(value)
             set(value)
@@ -106,6 +108,8 @@ function ns:ToggleOptions()
                 ns.ApplyLayout()
             elseif after == "visibility" then
                 ns.ApplyVisibility()
+            elseif after == "auras" then
+                ns.ApplyAuras()
             elseif type(after) == "function" then
                 after(value)
             else
@@ -128,6 +132,8 @@ function ns:ToggleOptions()
             function(v) db.enabled[key] = v end,
             function(value)
                 ns.ApplyVisibility()
+                -- the game's cast bar follows our player frame
+                if key == "player" then ns.ApplyCastbar() end
                 if db.hideBlizzard then
                     if value then ns.HideBlizzardFrames() else ns.Print(ns:L("reloadNeeded")) end
                 end
@@ -135,72 +141,89 @@ function ns:ToggleOptions()
     end
 
     -- 2. Display
-    section("secDisplay", -160)
+    section("secDisplay", -186)
     local L1, L2 = 20, 236
-    dbOption(L1, -184, "classColor")
-    dbOption(L2, -184, "portraits", "layout")
-    dbOption(L1, -210, "targetCastbar")
-    dbOption(L2, -210, "focusCastbar")
-    dbOption(L1, -236, "targetAuras")
-    dbOption(L2, -236, "onlyMyDebuffs")
-    dbOption(L1, -262, "comboPoints")
-    dbOption(L2, -262, "druidMana")
-    dbOption(L1, -288, "partyDebuffs")
-    dbOption(L2, -288, "rangeFade")
-    dbOption(L1, -314, "threatBorder")
-    dbOption(L2, -314, "partyInRaid", "visibility")
-    dbOption(L1, -340, "hideBlizzard", function(value)
+    dbOption(L1, -210, "classColor")
+    dbOption(L2, -210, "portraits", "layout")
+    dbOption(L1, -236, "targetCastbar")
+    dbOption(L2, -236, "focusCastbar")
+    -- my own cast bar over the player frame (the game's bar is put away while it's on)
+    dbOption(L1, -262, "playerCastbar", function() ns.ApplyCastbar() end)
+    -- elite / rare / boss: border colour and a mark by the name (target, focus, target of target)
+    dbOption(L2, -262, "classification")
+    dbOption(L1, -288, "targetAuras", "auras")
+    dbOption(L2, -288, "onlyMyDebuffs", "auras")
+    dbOption(L1, -314, "comboPoints")
+    dbOption(L2, -314, "druidMana")
+    dbOption(L1, -340, "partyDebuffs", "auras")
+    dbOption(L2, -340, "rangeFade")
+    dbOption(L1, -366, "threatBorder")
+    dbOption(L2, -366, "partyInRaid", "visibility")
+    dbOption(L1, -392, "hideBlizzard", function(value)
         if value then ns.HideBlizzardFrames() else ns.Print(ns:L("reloadNeeded")) end
     end)
 
-    dbOption(L2, -340, "playerAuras")
-    dbOption(L1, -366, "powerTicks", function() ns.UpdatePowerTicker() end)
-    dbOption(L2, -366, "healthFX")
-    dbOption(L1, -392, "hitFX")
-    dbOption(L2, -392, "partyBuffs", function()
+    dbOption(L2, -392, "playerAuras", "auras")
+    dbOption(L1, -418, "powerTicks", function() ns.UpdatePowerTicker() end)
+    dbOption(L2, -418, "healthFX")
+    dbOption(L1, -444, "hitFX")
+    dbOption(L2, -444, "partyBuffs", function()
+        -- the party layout leaves room for the row
+        ns.ApplyAuras()
         ns.ApplyLayout()
-        ns.RefreshAll()
     end)
-    dbOption(L1, -418, "healPrediction")
-    dbOption(L2, -418, "bigMyAuras", function()
+    dbOption(L1, -470, "healPrediction")
+    dbOption(L2, -470, "bigMyAuras", function()
         -- party rows change height with it
+        ns.ApplyAuras()
         ns.ApplyLayout()
-        ns.RefreshAll()
     end)
-    dbOption(L1, -444, "partyHorizontal", "layout")
+    dbOption(L1, -496, "partyHorizontal", "layout")
     -- me in the party frames; party slots by role. The player slot changes the
     -- holder size and the visibility, the order only the layout.
-    dbOption(L2, -444, "partyShowPlayer", function()
+    dbOption(L2, -496, "partyShowPlayer", function()
         ns.ApplyLayout()
         ns.ApplyVisibility()
     end)
-    dbOption(L1, -470, "partyRoleOrder", "layout")
+    dbOption(L1, -522, "partyRoleOrder", "layout")
+    -- tank / healer / damage marks (also outside dungeons)
+    dbOption(L2, -522, "roleIcons", function() ns.Events.MarkAll("icons"); ns.Plates.RefreshRoles() end)
+    -- raid frames: debuff icons and dispel edge; the thin power bar (drawn at once)
+    dbOption(L1, -548, "raidDebuffs", "auras")
+    dbOption(L2, -548, "raidPower", function() ns.ApplyRaidLook() end)
+    -- raid groups side by side or in rows (protected: after combat)
+    dbOption(L1, -574, "raidHorizontal", "layout")
+    -- raid frames: my heals over time and shields (shown at once)
+    dbOption(L2, -574, "raidBuffs", "auras")
 
     -- 3. Nameplates
-    section("secPlates", -508)
+    section("secPlates", -612)
     local function plateRefresh() if ns.RefreshNameplates then ns.RefreshNameplates() end end
-    dbOption(L1, -532, "nameplates", plateRefresh)
-    dbOption(L2, -532, "plateCastbar", plateRefresh)
-    dbOption(L1, -558, "plateDebuffs", plateRefresh)
-    dbOption(L2, -558, "plateThreat", plateRefresh)
-    dbOption(L1, -584, "plateTankMode", plateRefresh)
-    dbOption(L2, -584, "plateFadeOthers", plateRefresh)
-    dbOption(L1, -610, "plateQuest", plateRefresh)
+    dbOption(L1, -636, "nameplates", plateRefresh)
+    dbOption(L2, -636, "plateCastbar", plateRefresh)
+    dbOption(L1, -662, "plateDebuffs", plateRefresh)
+    dbOption(L2, -662, "plateThreat", plateRefresh)
+    dbOption(L1, -688, "plateTankMode", plateRefresh)
+    dbOption(L2, -688, "plateFadeOthers", plateRefresh)
+    dbOption(L1, -714, "plateQuest", plateRefresh)
+    -- elite / rare / boss: a mark by the name and the bar's border colour
+    dbOption(L2, -714, "plateClassification", plateRefresh)
     -- interrupt warning: nameplates and the target / focus cast bars
     local function kickRefresh()
         ns.RefreshAll()
         plateRefresh()
     end
-    dbOption(L2, -610, "kickWarn", kickRefresh)
-    dbOption(L1, -636, "kickTargetOnly", kickRefresh)
-    dbOption(L2, -636, "kickSound", kickRefresh)
+    dbOption(L1, -740, "kickWarn", kickRefresh)
+    dbOption(L2, -740, "kickTargetOnly", kickRefresh)
+    dbOption(L1, -766, "kickSound", kickRefresh)
     -- friendly nameplates: game look / name only / name + thin bar
     local function friendlyRefresh()
         plateRefresh()
         if ns.ApplyFriendlyCVars then ns.ApplyFriendlyCVars() end
     end
+    dbOption(L2, -766, "plateOverlap", friendlyRefresh)
     local friendlyBtn = UIKit:CreateButton(configFrame, 205, 24, "", false, "GameFontHighlightSmall")
-    friendlyBtn:SetPoint("TOPLEFT", L1, -663)
+    friendlyBtn:SetPoint("TOPLEFT", L1, -793)
     friendlyBtn:SetScript("OnClick", function(self)
         local items = {}
         for _, mode in ipairs({ "default", "name", "bar" }) do
@@ -215,19 +238,23 @@ function ns:ToggleOptions()
             end,
         })
     end)
-    dbOption(L2, -662, "friendlyHideInstance", friendlyRefresh)
-    dbOption(300, -694, "plateOverlap", friendlyRefresh)
+    dbOption(L2, -792, "friendlyHideInstance", friendlyRefresh)
+    -- guild line; friendly NPCs and pets in our look (their plates and the game's own names follow); kind icons
+    dbOption(L1, -819, "plateFriendlyGuild", plateRefresh)
+    dbOption(L2, -819, "plateFriendlyNPCs", friendlyRefresh)
+    dbOption(L1, -845, "plateFriendlyPets", friendlyRefresh)
+    dbOption(L2, -845, "plateFriendlyIcons", plateRefresh)
     local plateScaleLabel = configFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    plateScaleLabel:SetPoint("TOPLEFT", 24, -698)
+    plateScaleLabel:SetPoint("TOPLEFT", 24, -880)
     local plateMinus = UIKit:CreateButton(configFrame, 27, 27, "-", false, "GameFontNormalLarge")
-    plateMinus:SetPoint("TOPLEFT", 150, -691)
+    plateMinus:SetPoint("TOPLEFT", 150, -873)
     local plateScaleValue = configFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     plateScaleValue:SetPoint("LEFT", plateMinus, "RIGHT", 4, 0)
     plateScaleValue:SetWidth(52)
     local platePlus = UIKit:CreateButton(configFrame, 27, 27, "+", false, "GameFontNormalLarge")
     platePlus:SetPoint("LEFT", plateMinus, "RIGHT", 60, 0)
     local function changePlateScale(delta)
-        db.plateScale = math.max(0.7, math.min(1.6, math.floor(((db.plateScale or 1) + delta) * 100 + 0.5) / 100))
+        db.plateScale = math.max(0.7, math.min(1.6, math.floor(((Kit.Num(db.plateScale) or 1) + delta) * 100 + 0.5) / 100))
         plateRefresh()
         ns.RefreshOptions()
     end
@@ -235,14 +262,14 @@ function ns:ToggleOptions()
     platePlus:SetScript("OnClick", function() changePlateScale(0.05) end)
 
     -- 3. Health text
-    section("secText", -726)
+    section("secText", -908)
     local textButtons = {}
     local function textPicker(x, dbKey, labelKey)
         local label = configFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        label:SetPoint("TOPLEFT", x + 2, -752)
+        label:SetPoint("TOPLEFT", x + 2, -934)
         label:SetTextColor(rgba(S.textMuted))
-        local b = UIKit:CreateButton(configFrame, 132, 26, "", false, "GameFontHighlightSmall")
-        b:SetPoint("TOPLEFT", x, -768)
+        local b = UIKit:CreateButton(configFrame, 100, 26, "", false, "GameFontHighlightSmall")
+        b:SetPoint("TOPLEFT", x, -950)
         b:SetScript("OnClick", function(self)
             local items = {}
             for _, mode in ipairs(TEXT_MODES) do
@@ -260,15 +287,16 @@ function ns:ToggleOptions()
         textButtons[#textButtons + 1] = { button = b, label = label, dbKey = dbKey, labelKey = labelKey }
     end
     textPicker(20, "healthText", "textBig")
-    textPicker(162, "smallText", "textSmall")
-    textPicker(304, "partyText", "textParty")
+    textPicker(126, "smallText", "textSmall")
+    textPicker(232, "partyText", "textParty")
+    textPicker(338, "raidText", "textRaid")
 
     -- 4. Size & position
-    section("secLayout", -810)
+    section("secLayout", -992)
     local scaleLabel = configFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    scaleLabel:SetPoint("TOPLEFT", 24, -844)
+    scaleLabel:SetPoint("TOPLEFT", 24, -1026)
     local minus = UIKit:CreateButton(configFrame, 27, 27, "-", false, "GameFontNormalLarge")
-    minus:SetPoint("TOPLEFT", 150, -837)
+    minus:SetPoint("TOPLEFT", 150, -1019)
     local scaleValue = configFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     scaleValue:SetPoint("LEFT", minus, "RIGHT", 4, 0)
     scaleValue:SetWidth(52)
@@ -283,14 +311,14 @@ function ns:ToggleOptions()
     plus:SetScript("OnClick", function() changeScale(0.05) end)
 
     local lockBtn = UIKit:CreateButton(configFrame, 205, 32, "", true)
-    lockBtn:SetPoint("TOPLEFT", 20, -874)
+    lockBtn:SetPoint("TOPLEFT", 20, -1056)
     lockBtn:SetScript("OnClick", function() ns.SetLocked(not db.locked) end)
     local resetBtn = UIKit:CreateButton(configFrame, 205, 32, "")
-    resetBtn:SetPoint("TOPLEFT", 235, -874)
+    resetBtn:SetPoint("TOPLEFT", 235, -1056)
     resetBtn:SetScript("OnClick", function() ns.ResetPositions() end)
 
     local langBtn = UIKit:CreateButton(configFrame, 205, 28, "")
-    langBtn:SetPoint("TOPLEFT", 20, -914)
+    langBtn:SetPoint("TOPLEFT", 20, -1096)
     local langItems = {}
     for i, v in ipairs(ns.LANGUAGE_OPTIONS) do langItems[i] = { value = v[1], text = v[2] } end
     ns.LanguageDropdown.Attach(langBtn, {
@@ -305,11 +333,11 @@ function ns:ToggleOptions()
     })
 
     local donateBtn = UIKit:CreateButton(configFrame, 205, 28, "", true)
-    donateBtn:SetPoint("TOPLEFT", 235, -914)
+    donateBtn:SetPoint("TOPLEFT", 235, -1096)
     donateBtn:SetScript("OnClick", showDonatePopup)
 
     local hint = configFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    hint:SetPoint("TOPLEFT", 22, -954)
+    hint:SetPoint("TOPLEFT", 22, -1136)
     hint:SetWidth(416)
     hint:SetJustifyH("LEFT")
     hint:SetTextColor(rgba(S.textMuted))
@@ -326,12 +354,12 @@ function ns:ToggleOptions()
             ns.FitText(item.label, ns:L(item.labelKey), item.check:GetLeft() and 180 or 180, 12, 9)
         end
         for _, tb in ipairs(textButtons) do
-            ns.FitText(tb.label, ns:L(tb.labelKey), 128, 11, 8)
+            ns.FitText(tb.label, ns:L(tb.labelKey), 96, 11, 8)
             tb.button:SetLabel(ns:L("text_" .. tostring(db[tb.dbKey])) .. " ▼")
         end
         friendlyBtn:SetLabel(ns:L("friendlyPlates") .. ": " .. ns:L("friendly_" .. tostring(db.friendlyPlates)) .. " ▼")
         ns.FitText(plateScaleLabel, ns:L("plateScale"), 120, 12, 9)
-        plateScaleValue:SetText(math.floor((db.plateScale or 1) * 100 + 0.5) .. "%")
+        plateScaleValue:SetText(math.floor((Kit.Num(db.plateScale) or 1) * 100 + 0.5) .. "%")
         ns.FitText(scaleLabel, ns:L("scale"), 120, 12, 9)
         scaleValue:SetText(math.floor(db.scale * 100 + 0.5) .. "%")
         lockBtn:SetLabel(ns:L(db.locked and "unlock" or "lock"))
@@ -419,9 +447,9 @@ SlashCmdList.EZWOWUNITFRAMES = function(msg)
     elseif msg == "lock" or msg == "잠금" then
         ns.SetLocked(true)
     elseif msg == "plates" or msg == "이름표" then
-        if ns.DescribeTargetPlate then ns.DescribeTargetPlate() end
+        ns.DescribeTargetPlate()
     elseif msg == "mouse" or msg == "마우스" then
-        if ns.WatchMouseFocus then ns.WatchMouseFocus() end
+        ns.WatchMouseFocus()
     elseif msg == "reset" or msg == "초기화" then
         ns.ResetPositions()
     elseif msg:match("^lang") then

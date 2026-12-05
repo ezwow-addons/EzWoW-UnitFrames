@@ -1,16 +1,20 @@
 --===========================================================================
 -- EzWoW - Unit Frames
--- Modules/HealthEffects.lua : Health bar look (gloss, edge spark, shine sweep,
---                             pulsing combat glow, low-health tint,
---                             hit & heal trails and flashes)
+-- Modules/HealthEffects.lua : health bar look (gloss, edge spark, shine sweep,
+--                             pulsing combat glow, low-health tint) and the
+--                             hit & heal trails and flashes
 --===========================================================================
--- Everything here lives on our own plain child frames (no mouse, never
--- protected), so it may change in combat. Health values are never read: the
--- spark follows the bar's fill texture and the low-health tint comes from the
--- client's colour curve, so secret values work too.
+-- Everything lives on plain child frames of the content (no mouse, never
+-- protected), so it changes in combat too. Health values are never read: the
+-- spark follows the fill texture and the low-health tint comes from the
+-- client's colour curve, so secret values work.
 local _, ns = ...
+local Kit, P = ns.Kit, ns.P
 local type, ipairs, pcall = type, ipairs, pcall
-local Plain, IsSecret = ns.Plain, ns.IsSecret
+local gradient = ns.Gradient
+
+local FX = {}
+ns.FX = FX
 
 local TEX = "Interface\\Buttons\\WHITE8X8"
 local SPARK_TEX = "Interface\\CastingBar\\UI-CastingBar-Spark"
@@ -20,16 +24,6 @@ local GLOW_COLOR = { 1.0, 0.16, 0.10 }
 local SWEEP_W = 18
 local SWEEP_EVERY, SWEEP_TIME = 6, 1.1
 local LOW_HEALTH = 0.35
-
-local function gradient(tex, orientation, r, g, b, a1, a2)
-    if type(CreateColor) == "function" and tex.SetGradient then
-        if pcall(tex.SetGradient, tex, orientation, CreateColor(r, g, b, a1), CreateColor(r, g, b, a2)) then return true end
-    end
-    if tex.SetGradientAlpha then
-        return pcall(tex.SetGradientAlpha, tex, orientation, r, g, b, a1, r, g, b, a2)
-    end
-    return false
-end
 
 -----------------------------------------------------------------------------
 -- Low-health colour curve (0-1 health -> tint). Built once; nil when missing.
@@ -53,36 +47,42 @@ local function lowHealthCurve()
     return lowCurve or nil
 end
 
+-- (a named function, so pcall needs no new closure per update)
+local function paintLow(tex, unit, curve)
+    local color = UnitHealthPercent(unit, true, curve)
+    tex:SetVertexColor(color:GetRGBA())
+end
+
 -----------------------------------------------------------------------------
 -- Construction (on first use)
 -----------------------------------------------------------------------------
-local function buildGlow(f)
-    local glow = CreateFrame("Frame", nil, f)
-    glow:SetPoint("TOPLEFT", f, "TOPLEFT", -GLOW_SIZE, GLOW_SIZE)
-    glow:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", GLOW_SIZE, -GLOW_SIZE)
-    glow:SetFrameLevel(math.max(0, f:GetFrameLevel() - 1))
-    glow:EnableMouse(false)
+local function buildGlow(rec)
+    local c = rec.content
+    local glow = CreateFrame("Frame", nil, c)
+    glow:SetPoint("TOPLEFT", c, "TOPLEFT", -GLOW_SIZE, GLOW_SIZE)
+    glow:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", GLOW_SIZE, -GLOW_SIZE)
+    glow:SetFrameLevel(math.max(0, c:GetFrameLevel() - 1))
     local r, g, b = GLOW_COLOR[1], GLOW_COLOR[2], GLOW_COLOR[3]
     -- four soft strips, strongest at the frame's edge
     local top = glow:CreateTexture(nil, "BACKGROUND")
     top:SetTexture(TEX)
     top:SetPoint("TOPLEFT", glow, "TOPLEFT", 0, 0)
-    top:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", GLOW_SIZE, 0)
+    top:SetPoint("BOTTOMRIGHT", c, "TOPRIGHT", GLOW_SIZE, 0)
     gradient(top, "VERTICAL", r, g, b, 0.8, 0)
     local bottom = glow:CreateTexture(nil, "BACKGROUND")
     bottom:SetTexture(TEX)
-    bottom:SetPoint("TOPLEFT", f, "BOTTOMLEFT", -GLOW_SIZE, 0)
+    bottom:SetPoint("TOPLEFT", c, "BOTTOMLEFT", -GLOW_SIZE, 0)
     bottom:SetPoint("BOTTOMRIGHT", glow, "BOTTOMRIGHT", 0, 0)
     gradient(bottom, "VERTICAL", r, g, b, 0, 0.8)
     local left = glow:CreateTexture(nil, "BACKGROUND")
     left:SetTexture(TEX)
-    left:SetPoint("TOPLEFT", f, "TOPLEFT", -GLOW_SIZE, 0)
-    left:SetPoint("BOTTOMRIGHT", f, "BOTTOMLEFT", 0, 0)
+    left:SetPoint("TOPLEFT", c, "TOPLEFT", -GLOW_SIZE, 0)
+    left:SetPoint("BOTTOMRIGHT", c, "BOTTOMLEFT", 0, 0)
     gradient(left, "HORIZONTAL", r, g, b, 0, 0.8)
     local right = glow:CreateTexture(nil, "BACKGROUND")
     right:SetTexture(TEX)
-    right:SetPoint("TOPLEFT", f, "TOPRIGHT", 0, 0)
-    right:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", GLOW_SIZE, 0)
+    right:SetPoint("TOPLEFT", c, "TOPRIGHT", 0, 0)
+    right:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", GLOW_SIZE, 0)
     gradient(right, "HORIZONTAL", r, g, b, 0.8, 0)
 
     local pulse = glow:CreateAnimationGroup()
@@ -101,7 +101,6 @@ local function buildSweep(fx, health)
     local clip = CreateFrame("Frame", nil, fx)
     clip:SetAllPoints(health)
     clip:SetClipsChildren(true)
-    clip:EnableMouse(false)
     local sweep = CreateFrame("Frame", nil, clip)
     sweep:SetWidth(SWEEP_W)
     sweep:SetPoint("TOPLEFT", clip, "TOPLEFT", -SWEEP_W * 2, 0)
@@ -137,20 +136,22 @@ local function buildSweep(fx, health)
     return clip
 end
 
-local function buildFX(f)
-    local health = f.health
+local function buildFX(rec)
+    local health = rec.health
     local fill = health:GetStatusBarTexture()
-    local fx = CreateFrame("Frame", nil, f)
+    local fx = CreateFrame("Frame", nil, rec.content)
     fx:SetAllPoints(health)
     fx:SetFrameLevel(health:GetFrameLevel() + 1)
-    fx:EnableMouse(false)
 
     -- gloss on the top half of the filled part
     fx.gloss = fx:CreateTexture(nil, "ARTWORK")
     fx.gloss:SetTexture(TEX)
     fx.gloss:SetPoint("TOPLEFT", fill, "TOPLEFT", 0, 0)
     fx.gloss:SetPoint("BOTTOMRIGHT", fill, "RIGHT", 0, 0)
-    if not gradient(fx.gloss, "VERTICAL", 1, 1, 1, 0, 0.25) then fx.gloss:Hide() fx.noGloss = true end
+    if not gradient(fx.gloss, "VERTICAL", 1, 1, 1, 0, 0.25) then
+        fx.gloss:Hide()
+        fx.noGloss = true
+    end
 
     -- low-health tint over the whole bar
     fx.low = fx:CreateTexture(nil, "ARTWORK", nil, 1)
@@ -166,8 +167,8 @@ local function buildFX(f)
     fx.spark:SetPoint("CENTER", fill, "RIGHT", 0, 0)
 
     fx.sweep = buildSweep(fx, health)
-    fx.glow = buildGlow(f)
-    f.fx = fx
+    fx.glow = buildGlow(rec)
+    rec.fx = fx
     return fx
 end
 
@@ -175,19 +176,19 @@ end
 -- State
 -----------------------------------------------------------------------------
 local function playerInCombat()
-    return ns.InCombat() or (Plain(UnitAffectingCombat, "player") and true or false)
+    return Kit.InCombat() or P.Bool(UnitAffectingCombat, "player") == true
 end
 
-local function inCombat(f)
-    if f.unit == "player" then return playerInCombat() end
-    local ok, value = pcall(UnitAffectingCombat, f.unit)
-    if ok and not IsSecret(value) and value ~= nil then return value and true or false end
+local function unitInCombat(rec)
+    if rec.unit == "player" then return playerInCombat() end
+    local v = P.Bool(UnitAffectingCombat, rec.unit)
+    if v ~= nil then return v end
     return playerInCombat()
 end
 
-local function startSweep(fx)
+local function startSweep(rec, fx)
     local clip = fx.sweep
-    local width = fx:GetWidth() or 0
+    local width = rec.barWidth or 0
     if width <= 0 then return end
     if clip.anim:IsPlaying() and clip.width == width then return end
     clip.anim:Stop()
@@ -211,44 +212,35 @@ local function setGlow(fx, on)
     end
 end
 
-local function updateLowHealth(f, fx, alive)
-    local curve = alive and not f.preview and lowHealthCurve()
-    if not curve then
-        fx.low:Hide()
+function FX.Update(rec)
+    if not rec or not rec.health then return end
+    local fx = rec.fx
+    -- (raid frames: the plain bar with its soft light)
+    if rec.noFX then
+        if rec.health.shine and not rec.health.shine.ezOff then rec.health.shine:Show() end
         return
     end
-    local ok = pcall(function()
-        local color = UnitHealthPercent(f.unit, true, curve)
-        fx.low:SetVertexColor(color:GetRGBA())
-    end)
-    fx.low:SetShown(ok)
-end
-
-function ns.UpdateHealthFX(f)
-    if not f or not f.health then return end
-    local fx = f.fx
     if not ns.db or not ns.db.healthFX then
         if fx then
             stopSweep(fx)
             setGlow(fx, false)
             fx:Hide()
         end
-        if f.health.shine and not f.health.shine.ezOff then f.health.shine:Show() end
+        if rec.health.shine and not rec.health.shine.ezOff then rec.health.shine:Show() end
         return
     end
-    fx = fx or buildFX(f)
+    fx = fx or buildFX(rec)
     fx:Show()
-    if f.health.shine then f.health.shine:Hide() end
+    if rec.health.shine then rec.health.shine:Hide() end
 
-    local previewing = f.preview and not Plain(UnitExists, f.unit)
-    local unit = f.unit
-    local alive = previewing or not (Plain(UnitIsDeadOrGhost, unit)
-        or (Plain(UnitIsPlayer, unit) and Plain(UnitIsConnected, unit) == false))
-    local fighting = (not previewing) and alive and inCombat(f)
+    local preview = rec.preview and true or false
+    local unit = rec.unit
+    local alive = preview or not (P.IsDead(unit) or P.IsOffline(unit))
+    local fighting = (not preview) and alive and unitInCombat(rec)
 
-    local height = f.health:GetHeight() or 10
+    local height = ns.SIZES[rec.sizeKey].health
     fx.spark:SetSize(10, height * 2)
-    fx.spark:SetShown(alive and true or false)
+    fx.spark:SetShown(alive)
     if fighting then
         fx.spark:SetVertexColor(1, 0.45, 0.30, 0.95)
         if not fx.noGloss then fx.gloss:SetAlpha(0.5) end
@@ -256,20 +248,25 @@ function ns.UpdateHealthFX(f)
     else
         fx.spark:SetVertexColor(1, 0.97, 0.85, 0.7)
         if not fx.noGloss then fx.gloss:SetAlpha(1) end
-        if alive then startSweep(fx) else stopSweep(fx) end
+        if alive then startSweep(rec, fx) else stopSweep(fx) end
     end
     setGlow(fx, fighting)
-    updateLowHealth(f, fx, alive and not previewing)
+    local curve = alive and not preview and lowHealthCurve()
+    if curve then
+        fx.low:SetShown(pcall(paintLow, fx.low, unit, curve) and true or false)
+    else
+        fx.low:Hide()
+    end
 end
 
 -----------------------------------------------------------------------------
--- Hit & heal effects
+-- Hit & heal trails
 --   loss bar (red)  : under the fill, follows the health a moment later, so a
 --                     hit leaves a red piece that then shrinks away
 --   gain bar (green): under the fill, jumps to the new health at once while the
 --                     fill eases after it, so a heal shows a green lead
 --   flash           : red (hit, with a small shake) or green (heal) over the bar
--- Values are only handed to the bars (secret values work); nothing is compared.
+-- Values only go into the bars (secret values work); nothing is compared.
 -----------------------------------------------------------------------------
 local INTERP = Enum and Enum.StatusBarInterpolation
 local SMOOTH = INTERP and INTERP.ExponentialEaseOut
@@ -283,16 +280,10 @@ local function trailsOn()
     return ns.db and ns.db.healthFX and ns.db.hitFX and true or false
 end
 
-local function setBar(bar, value, interp)
-    if ns.SetBarValue then return ns.SetBarValue(bar, value, interp) end
-    return pcall(bar.SetValue, bar, value)
-end
-
-local function trailBar(f, level, color)
-    local bar = CreateFrame("StatusBar", nil, f)
-    bar:SetAllPoints(f.health)
+local function trailBar(rec, level, color)
+    local bar = CreateFrame("StatusBar", nil, rec.content)
+    bar:SetAllPoints(rec.health)
     bar:SetFrameLevel(level)
-    bar:EnableMouse(false)
     bar:SetStatusBarTexture(TEX)
     bar:SetStatusBarColor(color[1], color[2], color[3], color[4])
     bar:SetMinMaxValues(0, 1)
@@ -300,11 +291,10 @@ local function trailBar(f, level, color)
     return bar
 end
 
-local function buildFlash(f, level)
-    local hit = CreateFrame("Frame", nil, f)
-    hit:SetAllPoints(f.health)
+local function buildFlash(rec, level)
+    local hit = CreateFrame("Frame", nil, rec.content)
+    hit:SetAllPoints(rec.health)
     hit:SetFrameLevel(level)
-    hit:EnableMouse(false)
     hit:SetAlpha(0)
     hit.tex = hit:CreateTexture(nil, "ARTWORK")
     hit.tex:SetAllPoints(hit)
@@ -326,7 +316,8 @@ local function buildFlash(f, level)
 
     -- a 2px jolt of this overlay only (the unit button itself never moves)
     local shake = hit:CreateAnimationGroup()
-    for i, step in ipairs({ { 2, 0.03 }, { -3, 0.05 }, { 1, 0.03 } }) do
+    local steps = { { 2, 0.03 }, { -3, 0.05 }, { 1, 0.03 } }
+    for i, step in ipairs(steps) do
         local move = shake:CreateAnimation("Translation")
         move:SetOffset(step[1], 0)
         move:SetDuration(step[2])
@@ -336,19 +327,24 @@ local function buildFlash(f, level)
     return hit
 end
 
--- Called while the unit button is built (out of combat), right after the health
--- bar: background holder < loss bar < gain bar < health fill < everything else.
-function ns.BuildHealthTrails(f)
-    local health = f.health
-    if not health or f.trails then return end
-    local base = health:GetFrameLevel()
+local function applyLoss(t)
+    t.scheduled = false
+    if t.off or not t.hasPending then return end
+    local value = t.pending
+    t.pending, t.hasPending = nil, false
+    ns.SetBarValue(t.loss, value, SMOOTH)
+end
 
-    -- the bar background moves to a holder below the trail bars; f.health.bg
-    -- points at the new texture, so colouring code works unchanged
-    local under = CreateFrame("Frame", nil, f)
+-- Right after the health bar is made: background holder < loss bar < gain
+-- bar < health fill < everything else.
+function FX.BuildTrails(rec)
+    local health = rec.health
+    if not health or rec.trails then return end
+    local base = health:GetFrameLevel()
+    -- the bar background moves to a holder below the trail bars
+    local under = CreateFrame("Frame", nil, rec.content)
     under:SetAllPoints(health)
     under:SetFrameLevel(base)
-    under:EnableMouse(false)
     local bg = under:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints(under)
     bg:SetTexture(TEX)
@@ -359,35 +355,34 @@ function ns.BuildHealthTrails(f)
     health.bg = bg
 
     local t = { under = under, snap = true }
-    t.loss = trailBar(f, base + 1, LOSS_COLOR)
-    t.gain = trailBar(f, base + 2, GAIN_COLOR)
+    t.loss = trailBar(rec, base + 1, LOSS_COLOR)
+    t.gain = trailBar(rec, base + 2, GAIN_COLOR)
     health:SetFrameLevel(base + 3)
-    t.hit = buildFlash(f, base + 4)
+    t.hit = buildFlash(rec, base + 4)
     t.loss:Hide()
     t.gain:Hide()
-    f.trails = t
+    -- the one callback of this frame's delayed loss bar (made once, not per hit)
+    t.applyLoss = function() applyLoss(t) end
+    rec.trails = t
 end
 
--- Decides how the health fill moves for this update: eased, or set at once when
--- the trails must not show a change (new unit, death, offline, preview, first
--- show). nil when the effect is off (plain set, as before).
-function ns.HealthBarInterp(f)
-    local t = f.trails
+-- How the health fill moves this update: eased, or set at once when the
+-- trails must not show a change (new unit, death, offline, first show).
+-- nil when the effect is off.
+function FX.Interp(rec)
+    local t = rec.trails
     if not t then return nil end
     if not trailsOn() then
         t.off, t.snap = true, true
         return nil
     end
     t.off = false
-    local unit = f.unit
-    local snap = t.forceSnap or not f:IsVisible()
-        or (f.preview and not Plain(UnitExists, unit))
-        or Plain(UnitIsDeadOrGhost, unit)
-        or (Plain(UnitIsPlayer, unit) and Plain(UnitIsConnected, unit) == false)
+    local unit = rec.unit
+    local snap = t.forceSnap or not rec.content:IsVisible() or P.IsDead(unit) or P.IsOffline(unit)
     t.forceSnap = nil
     -- the unit behind the token changed without an event (target of target)
-    local guid = Plain(UnitGUID, unit)
-    if type(guid) == "string" then
+    local guid = P.GUID(unit)
+    if guid then
         if guid ~= t.guid then snap = true end
         t.guid = guid
     end
@@ -396,17 +391,9 @@ function ns.HealthBarInterp(f)
     return SMOOTH
 end
 
-local function applyLoss(t)
-    t.scheduled = false
-    if t.off or not t.hasPending then return end
-    local value = t.pending
-    t.pending, t.hasPending = nil, false
-    setBar(t.loss, value, SMOOTH)
-end
-
--- top/value: the same range and value the health fill just got (may be secret).
-function ns.UpdateHealthTrails(f, top, value)
-    local t = f.trails
+-- top/value: the range and value the health fill just got (may be secret).
+function FX.Trails(rec, top, value)
+    local t = rec.trails
     if not t then return end
     if t.off then
         t.pending, t.hasPending = nil, false
@@ -414,36 +401,38 @@ function ns.UpdateHealthTrails(f, top, value)
         if t.gain:IsShown() then t.gain:Hide() end
         return
     end
-    -- range: only set when it changes (a plain number), always when secret
-    local plainTop = not IsSecret(top)
-    if not plainTop or t.top ~= top then
+    -- range: set when it changes (plain), always when secret
+    local plainTop = Kit.Num(top)
+    if not plainTop or t.top ~= plainTop then
         pcall(t.loss.SetMinMaxValues, t.loss, 0, top)
         pcall(t.gain.SetMinMaxValues, t.gain, 0, top)
-        t.top = plainTop and top or nil
+        t.top = plainTop
     end
     if not t.loss:IsShown() then t.loss:Show() end
     if not t.gain:IsShown() then t.gain:Show() end
-
     if t.snap then
         t.pending, t.hasPending = nil, false
-        setBar(t.loss, value, INSTANT)
-        setBar(t.gain, value, INSTANT)
+        ns.SetBarValue(t.loss, value, INSTANT)
+        ns.SetBarValue(t.gain, value, INSTANT)
         return
     end
-    setBar(t.gain, value, INSTANT)
+    ns.SetBarValue(t.gain, value, INSTANT)
     -- the loss bar follows later; repeated updates keep only the newest value
     t.pending, t.hasPending = value, true
     if t.scheduled then return end
     if C_Timer and type(C_Timer.After) == "function" then
         t.scheduled = true
-        C_Timer.After(LOSS_DELAY, function() applyLoss(t) end)
+        C_Timer.After(LOSS_DELAY, t.applyLoss)
     else
         applyLoss(t)
     end
 end
 
-local function playFlash(f, hurt)
-    local hit = f.trails.hit
+-- UNIT_COMBAT: hurt = true (WOUND) or false (HEAL)
+function FX.Flash(rec, hurt)
+    local t = rec.trails
+    if not t or not trailsOn() or not rec.content:IsVisible() or P.IsDead(rec.unit) then return end
+    local hit = t.hit
     if hurt then
         hit.tex:SetVertexColor(1, 0.12, 0.08, 1)
     else
@@ -456,37 +445,3 @@ local function playFlash(f, hurt)
         hit.shake:Play()
     end
 end
-
--- UNIT_COMBAT(unit, action, ...): the action may be secret; then no flash.
-local combatEvents = CreateFrame("Frame")
-pcall(combatEvents.RegisterEvent, combatEvents, "UNIT_COMBAT")
-combatEvents:SetScript("OnEvent", function(_, _, unit, action)
-    if IsSecret(unit) or type(unit) ~= "string" then return end
-    if IsSecret(action) or type(action) ~= "string" then return end
-    local hurt
-    if action == "WOUND" then
-        hurt = true
-    elseif action == "HEAL" then
-        hurt = false
-    else
-        return
-    end
-    if not trailsOn() or not ns.frameList then return end
-    for _, f in ipairs(ns.frameList) do
-        if f.unit == unit and f.trails and f:IsVisible() and not Plain(UnitIsDeadOrGhost, unit) then
-            playFlash(f, hurt)
-        end
-    end
-end)
-
--- player combat changes the look of every frame
-local events = CreateFrame("Frame")
-for _, event in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
-    pcall(events.RegisterEvent, events, event)
-end
-events:SetScript("OnEvent", function()
-    if not ns.frameList then return end
-    for _, f in ipairs(ns.frameList) do
-        if f:IsShown() then ns.UpdateHealthFX(f) end
-    end
-end)

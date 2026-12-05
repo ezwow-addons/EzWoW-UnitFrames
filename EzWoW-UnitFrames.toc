@@ -10,16 +10,16 @@
 ## Title-ruRU: EzWoW - Unit Frames
 ## Title-zhCN: EzWoW - Unit Frames
 ## Title-zhTW: EzWoW - Unit Frames
-## Notes: Clean player, target, target of target, focus, pet and party frames. (/ezuf)
-## Notes-enUS: Clean player, target, target of target, focus, pet and party frames. (/ezuf)
-## Notes-koKR: 내 캐릭터·대상·대상의 대상·주시 대상·소환수·파티 체력바를 깔끔하게 바꿉니다. (/ezuf, /유닛프레임)
-## Notes-deDE: Schlichte Fenster für Spieler, Ziel, Ziel des Ziels, Fokus, Begleiter und Gruppe. (/ezuf)
-## Notes-frFR: Cadres sobres pour le joueur, la cible, sa cible, le focus, le familier et le groupe. (/ezuf)
-## Notes-esES: Marcos sencillos de jugador, objetivo, objetivo del objetivo, foco, mascota y grupo. (/ezuf)
-## Notes-esMX: Marcos sencillos de jugador, objetivo, objetivo del objetivo, foco, mascota y grupo. (/ezuf)
-## Notes-ruRU: Простые рамки игрока, цели, цели цели, фокуса, питомца и группы. (/ezuf)
-## Notes-zhCN: 简洁的玩家、目标、目标的目标、焦点、宠物与队伍框体。(/ezuf)
-## Notes-zhTW: 簡潔的玩家、目標、目標的目標、專注目標、寵物與隊伍框架。(/ezuf)
+## Notes: Clean player, target, target of target, focus, pet, party and raid frames. (/ezuf)
+## Notes-enUS: Clean player, target, target of target, focus, pet, party and raid frames. (/ezuf)
+## Notes-koKR: 내 캐릭터·대상·대상의 대상·주시 대상·소환수·파티·공격대 체력바를 깔끔하게 바꿉니다. (/ezuf, /유닛프레임)
+## Notes-deDE: Schlichte Fenster für Spieler, Ziel, Ziel des Ziels, Fokus, Begleiter, Gruppe und Schlachtzug. (/ezuf)
+## Notes-frFR: Cadres sobres pour le joueur, la cible, sa cible, le focus, le familier, le groupe et le raid. (/ezuf)
+## Notes-esES: Marcos sencillos de jugador, objetivo, objetivo del objetivo, foco, mascota, grupo y banda. (/ezuf)
+## Notes-esMX: Marcos sencillos de jugador, objetivo, objetivo del objetivo, foco, mascota, grupo y banda. (/ezuf)
+## Notes-ruRU: Простые рамки игрока, цели, цели цели, фокуса, питомца, группы и рейда. (/ezuf)
+## Notes-zhCN: 简洁的玩家、目标、目标的目标、焦点、宠物、队伍与团队框体。(/ezuf)
+## Notes-zhTW: 簡潔的玩家、目標、目標的目標、專注目標、寵物、隊伍與團隊框架。(/ezuf)
 ## X-License: GPL-3.0
 ## Author: ezwow-addons
 ## Version: 1.0.23
@@ -29,14 +29,23 @@
 
 Libs\EzWoWGamePad\GamePad.lua
 Libs\EzWoWShare\Share.lua
+Libs\EzWoWKit\Kit.lua
 Core\Init.lua
 Core\Locales.lua
 Core\UIKit.lua
-Modules\UnitButton.lua
+Core\Platform.lua
+Modules\Paint.lua
+Modules\Roles.lua
 Modules\HealthEffects.lua
 Modules\Auras.lua
 Modules\Castbar.lua
-Modules\Frames.lua
+Modules\ClassBar.lua
+Modules\Secure.lua
+Modules\Events.lua
+Modules\EditMode.lua
+Modules\Blizzard.lua
 Modules\Nameplates.lua
+Modules\Main.lua
+Modules\Dev.lua
 UI\LanguageDropdown.lua
 UI\OptionsWindow.lua
