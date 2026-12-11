@@ -543,6 +543,8 @@ end
 -- round the health bar, a buff row under the frame
 -----------------------------------------------------------------------------
 local PARTY_ICONS, PARTY_SIZE, PARTY_GAP = 4, 20, 2
+local PARTY_DEBUFF_ABOVE, PARTY_DEBUFF_SIDE = 3, 4
+local PARTY_DEBUFF_WIDTH = PARTY_ICONS * (PARTY_SIZE + PARTY_GAP)
 local PARTY_BUFF_ICONS, PARTY_BUFF_SIZE, PARTY_BUFF_BIG, PARTY_MY_BUFFS = 9, 16, 18, 8
 local PARTY_BIG_LINES = 2
 local PARTY_ROW_W = ns.SIZES.party.w
@@ -555,6 +557,12 @@ end
 function ns.PartyBuffRow()
     if not ns.db.partyBuffs then return 0 end
     return A.PartyBuffHeight() + 3
+end
+
+-- Keep the pet positions stable when the debuff option is toggled.
+function A.PartyDebuffSpace(horizontal)
+    if horizontal then return PARTY_DEBUFF_ABOVE + PARTY_SIZE end
+    return PARTY_DEBUFF_SIDE + PARTY_DEBUFF_WIDTH
 end
 
 -- Debuffs I can dispel first, then the rest; the second group excludes the
@@ -669,7 +677,7 @@ function A.CreateParty(rec)
     -- clicks on an icon go up to the party button: every frame between hands them on
     propagateClicks(rec.content)
     local clip = CreateFrame("Frame", nil, rec.content)
-    clip:SetSize(PARTY_ICONS * (PARTY_SIZE + PARTY_GAP), PARTY_SIZE)
+    clip:SetSize(PARTY_DEBUFF_WIDTH, PARTY_SIZE)
     clip:SetClipsChildren(true)
     propagateClicks(clip)
     rec.partyDebuffClip = clip
@@ -722,9 +730,9 @@ function A.PlacePartyDebuffs(rec)
     if not clip or rec.raid then return end
     clip:ClearAllPoints()
     if ns.db.partyHorizontal then
-        clip:SetPoint("BOTTOMLEFT", rec.content, "TOPLEFT", 0, 3)
+        clip:SetPoint("BOTTOMLEFT", rec.content, "TOPLEFT", 0, PARTY_DEBUFF_ABOVE)
     else
-        clip:SetPoint("LEFT", rec.content, "RIGHT", 4, 0)
+        clip:SetPoint("LEFT", rec.content, "RIGHT", PARTY_DEBUFF_SIDE, 0)
     end
 end
 

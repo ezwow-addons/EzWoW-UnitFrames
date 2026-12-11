@@ -24,6 +24,7 @@ ns.views = {}        -- key -> view (player, target, targettarget, focus, pet, p
 ns.viewList = {}     -- every view
 ns.partyViews = {}   -- the header's buttons in slot order
 ns.raidViews = {}    -- the raid headers' buttons (group by group)
+ns.groupPetViews = {} -- the party and raid pet buttons
 ns.roots = {}        -- key -> secure root (unit button, or the party holder)
 local byButton = {}  -- secure button -> view
 S.byButton = byButton
@@ -33,14 +34,15 @@ S.PARTY_GAP = 10
 S.PARTY_ROLE_ORDER = "TANK,HEALER,DAMAGER,NONE" -- tanks, healers, then the rest
 -- the holder hides in a raid (unless partyInRaid); unit tokens follow the
 -- roster at once, also in combat
-S.PARTY_VISIBILITY = "[@raid1,exists] hide; show"
+S.PARTY_VISIBILITY = "[group:raid] hide; show"
 
 -- Raid: one header per group (1-8), side by side, five members each, the
 -- group's name above it. The holder shows only in a raid.
 S.RAID_GROUPS, S.RAID_SLOTS = 8, 5
 S.RAID_GAP, S.RAID_GROUP_GAP, S.RAID_LABEL = 4, 6, 13
 S.RAID_NUMBER_W = 14     -- groups in rows: the column of group numbers
-S.RAID_VISIBILITY = "[@raid1,exists] show; hide"
+S.RAID_VISIBILITY = "[group:raid] show; hide"
+S.GROUP_PET_GAP = 4
 
 -- default spots: offsets from the screen centre (UI units)
 S.DEFAULT_POS = {
@@ -111,7 +113,10 @@ end
 local function onShow(button)
     local rec = byButton[button]
     if not rec then return end
-    if ns.Events then ns.Events.Shown(rec, true) end
+    if ns.Events then
+        if rec.groupPet and rec.unit then ns.Events.EnsureTracker(rec.unit) end
+        ns.Events.Shown(rec, true)
+    end
     if rec.raid then S.RaidLabels() end
     ns.Paint.Full(rec)
 end
@@ -348,6 +353,113 @@ local function registerClickCast(b)
     reg[b] = true
 end
 
+function S.PlacePetStrip(strip, holder)
+    strip:ClearAllPoints()
+    strip:SetPoint("BOTTOMLEFT", holder, "TOPLEFT", 0, S.GROUP_PET_GAP)
+end
+
+function S.PlacePartyPet(pet, owner, horizontal)
+    local gap = S.GROUP_PET_GAP + ns.Auras.PartyDebuffSpace(horizontal)
+    pet:ClearAllPoints()
+    if horizontal then
+        pet:SetPoint("BOTTOMLEFT", owner, "TOPLEFT", 0, gap)
+    else
+        pet:SetPoint("LEFT", owner, "RIGHT", gap, 0)
+    end
+end
+
+local function adoptGroupPet(button, key, slot, unit)
+    local rec = newView(key .. "Pet" .. slot, unit, "groupPet", { label = "pet" })
+    rec.button, rec.rootKey, rec.groupPet = button, key, true
+    byButton[button] = rec
+    ns.groupPetViews[#ns.groupPetViews + 1] = rec
+    setClicks(button, unit)
+    ns.Paint.Build(rec, button)
+    ns.Paint.Layout(rec)
+    hookButton(button)
+end
+
+-- The party header runs this after assigning a unit to a member button.
+-- Keep its pet attached through secure role sorting and roster changes.
+local PARTY_PET_UNIT = [[
+    local owner = self:GetAttribute("unit")
+    local unit
+    if owner == "player" then
+        unit = "pet"
+    elseif owner then
+        local index = owner:match("^party(%d+)$")
+        if index then unit = "partypet" .. index end
+    end
+    local pet = self:GetFrameRef("partyPet")
+    if pet:GetAttribute("unit") == unit then return end
+    pet:Hide(true)
+    pet:SetAttribute("unit", unit)
+    if unit and UnitExists(unit) then pet:Show(true) end
+]]
+
+local function configurePartyPet(owner, horizontal)
+    local button = CreateFrame("Button", "EzWoWUF_PartyPetsUnitButton" .. owner.slot, owner.button,
+        "SecureUnitButtonTemplate")
+    local size = ns.SIZES.groupPet
+    button:Hide()
+    button:SetSize(size.w, ns.FrameHeight(size))
+    S.PlacePartyPet(button, owner.button, horizontal)
+    adoptGroupPet(button, "party", owner.slot)
+    button:HookScript("OnAttributeChanged", onAttributeChanged)
+    owner.petButton = button
+    SecureHandlerSetFrameRef(owner.button, "partyPet", button)
+    owner.button:SetAttribute("refreshUnitChange", PARTY_PET_UNIT)
+    RegisterUnitWatch(button)
+end
+
+-- Raid indices can outnumber the current roster count. Watch every raid pet
+-- token and let restricted code keep the visible buttons packed during combat.
+local function configureRaidPets(holder)
+    local strip = CreateFrame("Frame", "EzWoWUF_RaidPets", holder, "SecureHandlerStateTemplate")
+    S.PlacePetStrip(strip, holder)
+    strip:SetSize(1, 1)
+    local size, gap = ns.SIZES.groupPet, S.GROUP_PET_GAP
+    local height = ns.FrameHeight(size)
+    local slots = S.RAID_GROUPS * S.RAID_SLOTS
+    strip:SetAttribute("layoutPets", ([=[
+        local x, y, column, position = 0, 0, 0, 1
+        for i = 1, %d do
+            local button = self:GetFrameRef("pet" .. i)
+            if button:GetAttribute("state-unitexists") then
+                if button:GetAttribute("petPosition") ~= position then
+                    button:ClearAllPoints()
+                    button:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", x, y)
+                    button:SetAttribute("petPosition", position)
+                end
+                button:Show(true)
+                position = position + 1
+                column = column + 1
+                if column == %d then
+                    x, y, column = 0, y + %d, 0
+                else
+                    x = x + %d
+                end
+            else
+                button:Hide(true)
+            end
+        end
+    ]=]):format(slots, S.PARTY_SLOTS, height + gap, size.w + gap))
+    local buttons = {}
+    for i = 1, slots do
+        local button = CreateFrame("Button", "EzWoWUF_RaidPetsUnitButton" .. i, strip,
+            "SecureUnitButtonTemplate,SecureHandlerStateTemplate")
+        button:Hide()
+        button:SetSize(size.w, height)
+        adoptGroupPet(button, "raid", i, "raidpet" .. i)
+        strip:SetFrameRef("pet" .. i, button)
+        button:SetFrameRef("petStrip", strip)
+        button:SetAttribute("_onstate-unitexists", [[self:GetFrameRef("petStrip"):RunAttribute("layoutPets")]])
+        buttons[i] = button
+    end
+    for _, button in ipairs(buttons) do RegisterUnitWatch(button, true) end
+    return strip
+end
+
 -- Header settings: me in the list, role order, direction, gaps. A nil value
 -- clears the attribute (no grouping = group order with me first).
 function S.HeaderAttributes(out)
@@ -441,7 +553,7 @@ local function configure()
     header:SetAttribute("showSolo", false)
     header:SetAttribute("unitsPerColumn", S.PARTY_SLOTS)
     header:SetAttribute("maxColumns", 1)
-    local attrs = S.HeaderAttributes()
+    local attrs, _, horizontal = S.HeaderAttributes()
     for _, k in ipairs(S.HEADER_KEYS) do header:SetAttribute(k, attrs[k]) end
     header:ClearAllPoints()
     header:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
@@ -451,14 +563,14 @@ local function configure()
     holder:Show()
     header:SetAttribute("startingIndex", 1 - S.PARTY_SLOTS)
     header:Show()
-    header:SetAttribute("startingIndex", 1)
     for i = 1, S.PARTY_SLOTS do
         local child = header[i] or header:GetAttribute("child" .. i)
         if child then
             setClicks(child, nil)
-            adoptChild(child, i)
+            configurePartyPet(adoptChild(child, i), horizontal)
         end
     end
+    header:SetAttribute("startingIndex", 1)
     -- the raid groups: the same buttons and clicks; each header takes the
     -- members of its group (all five buttons made now, as for the party)
     local raidHolder = S.raidHolder
@@ -498,6 +610,8 @@ local function configure()
     end
     S.raidArranged = ("%s:%d:%d"):format(tostring(rhorizontal), rsize.w, ns.FrameHeight(rsize))
     S.raidHorizontal = rhorizontal
+    S.raidPets = configureRaidPets(raidHolder)
+    ns.Events.UnitsChanged()
     for _, rec in ipairs(ns.viewList) do registerClickCast(rec.button) end
     S.configured = true
 end
@@ -600,6 +714,7 @@ function S.Layout(noRefresh)
     for _, rec in pairs(ns.partyViews) do
         ns.Paint.Layout(rec)
         ns.Auras.ApplyParty(rec)
+        S.PlacePartyPet(rec.petButton, rec.button, horizontal)
     end
     -- the raid holder: eight groups side by side (names above) or in rows
     -- (numbers on the left)

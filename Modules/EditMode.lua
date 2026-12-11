@@ -93,6 +93,8 @@ local function build(key)
     f:SetFrameLevel(60)
     f.recs = {}
     if key == "party" then
+        local petSize = ns.SIZES.groupPet
+        f.pets = {}
         for i = 1, ns.Secure.PARTY_SLOTS do
             local rec = previewRec("party" .. i, nil, "party", { label = "party" })
             local host = CreateFrame("Frame", nil, f)
@@ -100,6 +102,12 @@ local function build(key)
             rec.host = host
             ns.Paint.Build(rec, host)
             f.recs[i] = rec
+            local pet = previewRec("partyPet" .. i, nil, "groupPet", { label = "pet" })
+            pet.groupPet = true
+            pet.host = CreateFrame("Frame", nil, host)
+            pet.host:SetSize(petSize.w, ns.FrameHeight(petSize))
+            ns.Paint.Build(pet, pet.host)
+            f.pets[i] = pet
         end
     elseif key == "raid" then
         local S = ns.Secure
@@ -125,6 +133,23 @@ local function build(key)
         ns.Paint.Build(rec, f)
         if key == "player" then ns.ClassBar.BuildExtras(rec) end
         f.recs[1] = rec
+    end
+    if key == "raid" then
+        local size, gap = ns.SIZES.groupPet, ns.Secure.GROUP_PET_GAP
+        local height = ns.FrameHeight(size)
+        local strip = CreateFrame("Frame", nil, f)
+        strip:SetSize(2 * size.w + gap, height)
+        ns.Secure.PlacePetStrip(strip, f)
+        f.pets = {}
+        for i = 1, 2 do
+            local rec = previewRec(key .. "Pet" .. i, nil, "groupPet", { label = "pet" })
+            rec.groupPet = true
+            local host = CreateFrame("Frame", nil, strip)
+            host:SetSize(size.w, height)
+            host:SetPoint("LEFT", strip, "LEFT", (i - 1) * (size.w + gap), 0)
+            ns.Paint.Build(rec, host)
+            f.pets[i] = rec
+        end
     end
     addMover(f, key)
     f:Hide()
@@ -156,6 +181,7 @@ local function place(key)
                 rec.host:SetPoint("TOPLEFT", f, "TOPLEFT", 0, (1 - i) * (h + gap))
             end
             rec.host:SetShown(i <= slots)
+            ns.Secure.PlacePartyPet(f.pets[i].host, rec.host, horizontal)
         end
     elseif key == "raid" then
         -- groups side by side or in rows, as the real frames
@@ -178,6 +204,7 @@ local function place(key)
         ns.Paint.Layout(rec)
         if rec.extras then ns.ClassBar.LayoutExtras(rec) end
     end
+    for _, rec in ipairs(f.pets or {}) do ns.Paint.Layout(rec) end
     local pos = ns.Secure.Position(key)
     f:ClearAllPoints()
     f:SetPoint("CENTER", UIParent, "CENTER", pos[1] / scale, pos[2] / scale)
@@ -186,6 +213,7 @@ end
 local function paint(f, key)
     f.mover.label:SetText(ns:L(key))
     for _, rec in ipairs(f.recs) do ns.Paint.Full(rec) end
+    for _, rec in ipairs(f.pets or {}) do ns.Paint.Full(rec) end
     for g, label in ipairs(f.labels or {}) do label:SetText(ns.Secure.RaidLabelText(g)) end
 end
 

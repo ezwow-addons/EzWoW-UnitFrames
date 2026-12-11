@@ -28,6 +28,7 @@ ns.SIZES = {
     party = { w = 84, info = 13, health = 22, power = 6, level = true },
     small = { w = 128, health = 20, power = 0 },
     pet   = { w = 128, health = 18, power = 5 },
+    groupPet = { w = 80, health = 15, power = 0 },
     -- raid: the name and the health text inside the bar (no name strip), a thin power bar (option raidPower);
     -- rows inside the bar: name, health text, debuffs (left) and my heals (right)
     raid  = { w = 80, health = 36, power = 4, compact = true },
@@ -170,7 +171,7 @@ function Paint.Build(rec, host)
     rec.health = makeBar(c)
     -- (raid frames: no health effects; forty pulsing bars in a fight would be noise)
     rec.compact = size.compact and true or nil
-    rec.noFX = rec.compact
+    rec.noFX = rec.compact or rec.groupPet
     -- hit/heal trail bars go between the bar background and the fill
     if not rec.preview and not rec.noFX and ns.FX then ns.FX.BuildTrails(rec) end
     if not rec.preview then buildHealPrediction(rec) end
@@ -187,7 +188,7 @@ function Paint.Build(rec, host)
     rec.hover:SetColorTexture(1, 1, 1, 0.08)
     rec.hover:Hide()
 
-    local font = (rec.sizeKey == "small" or rec.sizeKey == "pet" or size.compact) and FONT_SMALL or FONT_BIG
+    local font = (rec.sizeKey == "small" or rec.sizeKey == "pet" or size.compact or rec.groupPet) and FONT_SMALL or FONT_BIG
     local nameFont = (size.info or 0) > 0 and FONT_SMALL or font
     if (size.info or 0) > 0 then
         -- name strip + 2px accent line: the same header look as every EzWoW window
@@ -521,6 +522,7 @@ local function setHealthText(fs, mode, unit, hp, maxhp)
 end
 
 local function textModeFor(rec)
+    if rec.groupPet then return "percent" end
     if rec.sizeKey == "small" or rec.sizeKey == "pet" then return ns.db.smallText end
     if rec.sizeKey == "party" then return ns.db.partyText end
     if rec.sizeKey == "raid" then return ns.db.raidText end
@@ -646,7 +648,7 @@ function Paint.Color(rec)
         if not P.Has(r) then r, g, b = S.health[1], S.health[2], S.health[3] end
     elseif P.Bool(UnitIsTapDenied, unit) == true then
         r, g, b = S.tapped[1], S.tapped[2], S.tapped[3]
-    elseif rec.unit == "pet" then
+    elseif rec.unit == "pet" or rec.groupPet then
         r, g, b = S.health[1], S.health[2], S.health[3]
     else
         r, g, b = P.FactionColor(P.Reaction(unit))
@@ -1157,7 +1159,7 @@ local REZ_SPELLS = { PRIEST = 2006, SHAMAN = 2008, PALADIN = 7328, DRUID = 20484
 local FADED = 0.45
 
 function Paint.Range(rec)
-    if (rec.sizeKey ~= "party" and rec.sizeKey ~= "raid") or not rec.button then return end
+    if (rec.sizeKey ~= "party" and rec.sizeKey ~= "raid" and not rec.groupPet) or not rec.button then return end
     local b = rec.button
     local unit = rec.unit
     -- (my own raid button has a raid unit: never faded, also while I am dead)

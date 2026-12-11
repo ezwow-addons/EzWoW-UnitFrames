@@ -87,7 +87,9 @@ function E.MarkKey(key, kind)
 end
 
 function E.MarkAll(kind)
-    for _, rec in ipairs(ns.viewList) do mark(rec, kind) end
+    for _, rec in ipairs(ns.viewList) do
+        if not rec.groupPet or (rec.unit and rec.button:IsVisible()) then mark(rec, kind) end
+    end
 end
 
 function E.MarkParty(kind)
@@ -189,6 +191,10 @@ local function ensureTracker(token)
         if action then onUnitEvent(token, event, action, a1, a2) end
     end
     for ev in pairs(set) do Kit.OnUnit(frame, ev, token, handler) end
+    local group, index = token:match("^(%a+)pet(%d+)$")
+    if group == "party" or group == "raid" then
+        Kit.OnUnit(frame, "UNIT_PET", group .. index, function() markToken(token, "full") end)
+    end
 end
 E.EnsureTracker = ensureTracker
 
@@ -206,7 +212,7 @@ function E.UnitsChanged()
                 unitViews[unit] = list
             end
             list[#list + 1] = rec
-            ensureTracker(unit)
+            if not rec.groupPet or rec.button:IsVisible() then ensureTracker(unit) end
         end
     end
 end
@@ -253,6 +259,9 @@ local function slowTick(_, elapsed)
             ns.Paint.Range(rec)
             if slowCount % 2 == 0 then A.AuditParty(rec) end
         end
+    end
+    for _, rec in ipairs(ns.groupPetViews) do
+        if rec.unit and rec.button:IsVisible() then ns.Paint.Range(rec) end
     end
     for _, key in ipairs(SIGHT_KEYS) do
         local rec = ns.views[key]
@@ -302,6 +311,9 @@ end
 local function onRoster()
     E.MarkParty("full")
     E.MarkRaid("full")
+    for _, rec in ipairs(ns.groupPetViews) do
+        if rec.unit and rec.button:IsVisible() then mark(rec, "full") end
+    end
     iconsAll()
 end
 
@@ -328,8 +340,13 @@ local function onWorld()
 end
 
 local function onPet(_, _, unit)
-    if unit ~= "player" then return end
-    E.MarkKey("pet", "full")
+    if Kit.Str(unit) ~= "player" then return end
+    markToken("pet", "full")
+    for _, rec in ipairs(ns.groupPetViews) do
+        if rec.unit and rec.unit ~= "pet" and rec.button:IsVisible() and P.Bool(UnitIsUnit, rec.unit, "pet") == true then
+            mark(rec, "full")
+        end
+    end
     ns.Castbar.KickChanged()
 end
 

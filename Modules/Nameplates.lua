@@ -488,7 +488,7 @@ end
 -----------------------------------------------------------------------------
 -- Friendly plates (outside instances): "name" = a class / reaction coloured
 -- name; "bar" = the name over a thin health bar. Players, their pets and
--- guardians, and NPCs (pets and NPCs can be turned off). Under the name a
+-- guardians, totems, and NPCs (pets and NPCs can be turned off). Under the name a
 -- small line: a player's guild, a pet's owner, an NPC's title. Left of the
 -- name a small icon tells the kind: the class, a paw, the NPC's service (the
 -- game's own interaction icon) or a plain NPC mark. Group members get a
@@ -498,6 +498,7 @@ end
 -----------------------------------------------------------------------------
 local FRIEND_W, FRIEND_BAR_H = 90, 5
 local PET_ATLAS, NPC_ATLAS = "paw-icon", "nameplates-icon-orb-green"
+local TOTEM_CREATURE_TYPE = 11
 local CLASS_TEXTURE = "Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES"
 local onFriendEvent
 
@@ -547,6 +548,8 @@ end
 local function friendKind(unit)
     if P.IsPlayer(unit) == true then return "player" end
     if P.IsPlayerControlled(unit) == true then return "pet" end
+    local _, creatureType = P.Raw2(UnitCreatureType, unit)
+    if Kit.Num(creatureType) == TOTEM_CREATURE_TYPE then return "pet" end
     return "npc"
 end
 
@@ -852,30 +855,29 @@ function NP.FriendsCVar()
     return knownCVar("nameplateShowFriendlyPlayers", "nameplateShowFriends")
 end
 
--- the plates of friendly NPCs, and of players' minions / pets / guardians
+-- the plates of friendly NPCs, and of players' minions / pets / guardians / totems
 local NPC_PLATE_CVARS = { "nameplateShowFriendlyNpcs" }
 local PET_PLATE_CVARS = {
     { "nameplateShowFriendlyPlayerMinions", "nameplateShowFriendlyMinions" },
     { "nameplateShowFriendlyPlayerPets", "nameplateShowFriendlyPets" },
     { "nameplateShowFriendlyPlayerGuardians", "nameplateShowFriendlyGuardians" },
+    { "nameplateShowFriendlyPlayerTotems", "nameplateShowFriendlyTotems" },
 }
 -- The game's own names over units in the world. The game draws one only for
 -- a unit without a (full) nameplate: too far for a plate, or a kind without
 -- plates. Ours replace them for the kinds we show, so a name never shows in
--- two looks; inside instances (friendly plates belong to the game there)
--- they come back.
+-- two looks. In dungeons and raids, the game's floating companion names can be
+-- shown even when their health-bar plates are disabled.
 NP.PLAYER_NAME_CVARS = { "UnitNameFriendlyPlayerName" }
-NP.PET_NAME_CVARS = { "UnitNameFriendlyPetName", "UnitNameFriendlyGuardianName", "UnitNameFriendlyMinionName" }
+NP.PET_NAME_CVARS = { "UnitNameFriendlyPetName", "UnitNameFriendlyGuardianName", "UnitNameFriendlyMinionName", "UnitNameFriendlyTotemName" }
 NP.NPC_NAME_CVARS = { "UnitNameFriendlySpecialNPCName", "UnitNameInteractiveNPC" }
 -- the client may show player plates less far than the others
 local PLAYER_DISTANCE_CVAR, DISTANCE_CVAR = "nameplatePlayerMaxDistance", "nameplateMaxDistance"
 
 -- settings that decide which friendly plates exist (lower case, as CVAR_UPDATE may give them)
-local PLATE_KIND_CVARS = {}
-for _, name in ipairs({ "nameplateShowFriendlyPlayers", "nameplateShowFriends", "nameplateShowFriendlyNpcs",
-    "nameplateShowFriendlyPlayerMinions", "nameplateShowFriendlyMinions", "nameplateShowFriendlyPlayerPets",
-    "nameplateShowFriendlyPets", "nameplateShowFriendlyPlayerGuardians", "nameplateShowFriendlyGuardians" }) do
-    PLATE_KIND_CVARS[name:lower()] = true
+local PLATE_KIND_CVARS = { nameplateshowfriendlyplayers = true, nameplateshowfriends = true, nameplateshowfriendlynpcs = true }
+for _, pair in ipairs(PET_PLATE_CVARS) do
+    for _, name in ipairs(pair) do PLATE_KIND_CVARS[name:lower()] = true end
 end
 NP.PLATE_KIND_CVARS = PLATE_KIND_CVARS
 
@@ -915,23 +917,38 @@ local function playerDistance(store, want)
     end
 end
 
+local function inDungeonOrRaid()
+    local inside, kind = P.Raw2(IsInInstance)
+    if Kit.Bool(inside) ~= true then return false end
+    kind = Kit.Str(kind)
+    return kind == "party" or kind == "raid"
+end
+
 function NP.ApplyCVars()
     local db = ns.db
     if not db then return end
+    if Kit.InCombat() then
+        Kit.AfterCombat("EzWoWUF.friendlyCVars", NP.ApplyCVars)
+        return
+    end
     local store = db.cvars
     local mode = db.friendlyPlates
     local on = mode == "name" or mode == "bar"
     local inInstance = P.InInstance()
     local ours = on and not inInstance                     -- our friendly names are in charge
     local hide = on and inInstance and db.friendlyHideInstance and true or false
-    local pets = ours and db.plateFriendlyPets and true or false
+    local pets = on and db.plateFriendlyPets and not hide
+    local petNamesOnly = pets and inDungeonOrRaid()
+    local petPlates = pets and not petNamesOnly
     local npcs = ours and db.plateFriendlyNPCs and true or false
     manage(store, NP.OnlyNamesCVar(), on and inInstance and mode == "name", "1")
     plateKind(store, NP.FriendsCVar(), ours, hide)
     plateKind(store, knownCVar(NPC_PLATE_CVARS[1]), npcs, hide)
-    for _, pair in ipairs(PET_PLATE_CVARS) do plateKind(store, knownCVar(pair[1], pair[2]), pets, hide) end
+    for _, pair in ipairs(PET_PLATE_CVARS) do
+        plateKind(store, knownCVar(pair[1], pair[2]), petPlates, hide or petNamesOnly)
+    end
     manageAll(store, NP.PLAYER_NAME_CVARS, ours, "0")
-    manageAll(store, NP.PET_NAME_CVARS, pets, "0")
+    manageAll(store, NP.PET_NAME_CVARS, (ours and pets) or petNamesOnly, petNamesOnly and "1" or "0")
     manageAll(store, NP.NPC_NAME_CVARS, npcs, "0")
     playerDistance(store, ours)
     local name, value = NP.OverlapCVar()
@@ -1158,7 +1175,8 @@ local function attachFriend(unit, plate)
     -- a plate the game keeps for its widgets only: the game draws this name itself
     if P.PlateWidgetsOnly(unit) then return end
     local kind = friendKind(unit)
-    if (kind == "pet" and not db.plateFriendlyPets) or (kind == "npc" and not db.plateFriendlyNPCs) then return end
+    if kind == "pet" and (not db.plateFriendlyPets or inDungeonOrRaid()) then return end
+    if kind == "npc" and not db.plateFriendlyNPCs then return end
     local w = table.remove(friendPool) or createFriendWidget()
     w.unit, w.plate, w.kind = unit, plate, kind
     w:SetParent(plate)
@@ -1354,6 +1372,11 @@ function NP.RefreshRoles()
 end
 
 local function onWorld()
+    if inDungeonOrRaid() then
+        for unit, w in pairs(friends) do
+            if w.kind == "pet" then detachFriend(unit) end
+        end
+    end
     NP.ApplyCVars()
     prewarm()
 end
