@@ -231,6 +231,94 @@ function P.InGroup()
     return P.Bool(IsInGroup) == true
 end
 
+-- Sustained food buffs (not the act of eating) and flask effects in the Forever spell table.
+local food = {}
+for _, id in ipairs({15852,18125,18141,18191,18192,18193,18194,18222,19705,19706,19708,19709,
+    19710,19711,22730,24799,24870,25661,25694,25941,1225778,1225779,1225780,1225782,1248406,
+    1248420,1248421,1248422,1248688,1249519,1249520,1249521,1249523,1249907,1249926,1249927,
+    1283082,1294007,1302064,1319310}) do food[id] = true end
+local flask = {}
+for _, id in ipairs({17624,17626,17627,17628,17629,1213886,1213892,1213897,1213901,
+    1293740,1293741,1293742,1293743}) do flask[id] = true end
+local function auraID(aura) return aura.spellId end
+local function auraExpiry(aura) return aura.expirationTime end
+
+-- nil means no live match, 0 means active without a reliable end time.
+-- With multiple timed effects, this category stays active until the last one ends.
+local function buffEnd(current, aura, now)
+    local expiry = P.Num(auraExpiry, aura)
+    if not expiry or expiry <= 0 then return 0 end
+    if expiry <= now or current == 0 then return current end
+    return math.max(current or 0, expiry)
+end
+
+-- Return false only after a complete, readable list. A late error keeps any positive evidence.
+function P.RaidBuffs(unit)
+    local get = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
+    if Kit.InCombat() or type(get) ~= "function" then return nil, nil end
+    if C_Secrets and type(C_Secrets.ShouldAurasBeSecret) == "function" then
+        if P.Bool(C_Secrets.ShouldAurasBeSecret) ~= false then return nil, nil end
+    elseif P.AurasRestricted() then return nil, nil end
+    local foodEnd, flaskEnd
+    local now, complete = GetTime(), true
+    for index = 1, 255 do
+        local ok, aura = pcall(get, unit, index, "HELPFUL")
+        if not ok or Kit.IsSecret(aura) then break end
+        if aura == nil then
+            if complete then return foodEnd ~= nil, flaskEnd ~= nil, foodEnd, flaskEnd end
+            break
+        end
+        if type(aura) ~= "table" then break end
+        local id = P.Num(auraID, aura)
+        if not id or id <= 0 then complete = false
+        elseif food[id] then foodEnd = buffEnd(foodEnd, aura, now)
+        elseif flask[id] then flaskEnd = buffEnd(flaskEnd, aura, now) end
+        if foodEnd == 0 and flaskEnd == 0 then break end
+    end
+    return foodEnd ~= nil or nil, flaskEnd ~= nil or nil, foodEnd, flaskEnd
+end
+
+P.raidEnchantSlots = {
+    {1, "readyHead"}, {3, "readyShoulders"}, {15, "readyBack"}, {5, "readyChest"},
+    {9, "readyWrists"}, {10, "readyHands"}, {7, "readyLegs"}, {8, "readyFeet"}, {16, "readyMainHand"},
+}
+function P.RaidEnchants(unit, own)
+    if Kit.InCombat() or type(GetInventoryItemLink) ~= "function" then return nil end
+    local count, worn, incomplete = 0, 0, false
+    local details = {}
+    for _, entry in ipairs(P.raidEnchantSlots) do
+        local slot = entry[1]
+        local ok, link = pcall(GetInventoryItemLink, unit, slot)
+        local text = ok and Kit.Str(link)
+        local item, enchant
+        if text then item, enchant = text:match("item:(%d+):(%d*):") end
+        local checked, id, unknown = false, nil, nil
+        if type(GetInventoryItemID) == "function" then
+            checked, id, unknown = pcall(GetInventoryItemID, unit, slot)
+        end
+        local readableID = checked and not Kit.IsSecret(id) and not Kit.IsSecret(unknown) and unknown ~= true
+        if item and tonumber(item) > 0 and (type(GetInventoryItemID) ~= "function"
+            or (readableID and (id == nil or id == tonumber(item)))) then
+            worn = worn + 1
+            if (tonumber(enchant) or 0) > 0 then
+                count = count + 1
+            else
+                details[slot] = "missing"
+            end
+        else
+            -- nil links can be empty slots or data still loading. Only a known empty
+            -- slot is exempt. Never mark an unreadable link as unenchanted.
+            if not (ok and not Kit.IsSecret(link) and link == nil and readableID and id == nil
+                and (unknown == false or (own and unknown == nil))) then
+                details[slot] = "unknown"
+                incomplete = true
+            end
+        end
+    end
+    if worn == 0 and incomplete then return nil, nil, true, details end
+    return count, worn, incomplete, details
+end
+
 -- Display name. WoW Forever names have a surname ("드라이브 쓰랄"): the
 -- game's display formatter first, else UnitName's two values joined (the
 -- second is left out when it is my own realm). A secret name goes to SetText

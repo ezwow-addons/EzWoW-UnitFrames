@@ -25,6 +25,7 @@ local function showDonatePopup()
         UIKit:ApplyBackdrop(copyBox)
         copyBox:SetBackdropColor(S.bgPrimary[1], S.bgPrimary[2], S.bgPrimary[3], 0.98)
         copyBox:SetBackdropBorderColor(rgba(S.accent))
+        if ns.Skin then ns.Skin.Window(copyBox) end
         copyBox.label = copyBox:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         copyBox.label:SetPoint("TOP", 0, -14)
         copyBox.label:SetTextColor(rgba(S.accent))
@@ -72,6 +73,7 @@ function ns:ToggleOptions()
     UIKit:ApplyBackdrop(configFrame, 1, 1)
     configFrame:SetBackdropColor(rgba(S.bgPrimary))
     configFrame:SetBackdropBorderColor(rgba(S.border))
+    if ns.Skin then ns.Skin.Window(configFrame) end
 
     -- shrink the whole window when it is taller than the screen (large UI scale, 768/900-high screens)
     local function fitToScreen()
@@ -139,6 +141,27 @@ function ns:ToggleOptions()
                 end
             end)
     end
+
+    -- Next to the raid toggle in the last row of the Frames section.
+    local function warningTime(minutes)
+        return minutes == 0 and ns:L("readyWarnOff") or ns:L("readyMinutes"):format(minutes)
+    end
+    local warningBtn = UIKit:CreateButton(configFrame, 280, 23, "", false, "GameFontHighlightSmall")
+    warningBtn:SetPoint("TOPLEFT", 160, -146)
+    warningBtn:SetScript("OnClick", function(self)
+        local items = {}
+        for minutes = 0, ns.READY_WARN_MAX do
+            items[#items + 1] = { value = minutes, text = warningTime(minutes) }
+        end
+        UIKit:ShowMenu(self, items, {
+            current = db.readyWarnMinutes,
+            onSelect = function(minutes)
+                db.readyWarnMinutes = minutes
+                ns.Readiness.RefreshBuffTimers()
+                ns.RefreshOptions()
+            end,
+        })
+    end)
 
     -- 2. Display
     section("secDisplay", -186)
@@ -358,6 +381,7 @@ function ns:ToggleOptions()
             tb.button:SetLabel(ns:L("text_" .. tostring(db[tb.dbKey])) .. " ▼")
         end
         friendlyBtn:SetLabel(ns:L("friendlyPlates") .. ": " .. ns:L("friendly_" .. tostring(db.friendlyPlates)) .. " ▼")
+        warningBtn:SetLabel(ns:L("readyWarnSetting") .. " · " .. warningTime(db.readyWarnMinutes) .. " ▼")
         ns.FitText(plateScaleLabel, ns:L("plateScale"), 120, 12, 9)
         plateScaleValue:SetText(math.floor((Kit.Num(db.plateScale) or 1) * 100 + 0.5) .. "%")
         ns.FitText(scaleLabel, ns:L("scale"), 120, 12, 9)
@@ -442,7 +466,9 @@ SlashCmdList.EZWOWUNITFRAMES = function(msg)
         return
     end
     msg = (msg or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
-    if msg == "unlock" or msg == "move" or msg == "이동" then
+    if msg == "준비표" or msg == "ready" then
+        ns.Readiness.Toggle()
+    elseif msg == "unlock" or msg == "move" or msg == "이동" then
         ns.SetLocked(false)
     elseif msg == "lock" or msg == "잠금" then
         ns.SetLocked(true)

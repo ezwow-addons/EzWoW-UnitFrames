@@ -94,6 +94,7 @@ ns.DEFAULTS = {
     raidPower     = true,     -- raid frames: a thin mana / energy / rage bar
     raidHorizontal = false,   -- raid groups in rows (members side by side) instead of columns
     raidBuffs     = true,     -- raid frames: my heals over time and shields
+    readyWarnMinutes = 3,    -- highlight food/flask timers at or below this many minutes; 0 disables it
     roleIcons     = true,     -- tank / healer / damage marks of group members, also without game roles (talents, class)
     healPrediction = true,    -- incoming heals and shields continue the health fill
     bigMyAuras    = true,     -- my own auras on the target drawn larger
@@ -129,6 +130,7 @@ ns.DEFAULTS = {
 local TEXT_MODES = { curpct = true, both = true, current = true, percent = true, deficit = true, none = true }
 ns.TEXT_MODES = { "curpct", "both", "current", "percent", "deficit", "none" }
 local FRIENDLY_MODES = { default = true, name = true, bar = true }
+ns.READY_WARN_MAX = 10
 
 -----------------------------------------------------------------------------
 -- Small helpers
@@ -292,6 +294,7 @@ function ns.NormalizeDB(db)
     if type(db.language) ~= "string" then db.language = "auto" end
     db.scale = clamp(db.scale, 0.6, 1.6, 1)
     db.plateScale = clamp(db.plateScale, 0.7, 1.6, 1)
+    db.readyWarnMinutes = math.floor(clamp(db.readyWarnMinutes, 0, ns.READY_WARN_MAX, ns.DEFAULTS.readyWarnMinutes))
     db.locked = true   -- edit mode is per session
 end
 

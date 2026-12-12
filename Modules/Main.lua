@@ -26,6 +26,7 @@ end
 -- in full when they show
 function ns.RefreshAll()
     if not ns.started then return end
+    ns.Readiness.RefreshLabels()
     for _, rec in ipairs(ns.viewList) do
         if rec.content and rec.content:IsVisible() then ns.Paint.Full(rec) end
     end

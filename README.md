@@ -16,6 +16,10 @@ Clean EzWoW-style player, target, target of target, focus, pet, party and raid f
 > 실제 게임 화면입니다(WoW Forever, 한국어 클라이언트). 캐릭터 · 다른 플레이어 이름과 채팅 내용은 가렸습니다.
 
 ### 프레임
+- **공대 준비표**는 공대 프레임 위의 **준비표** 버튼이나 `/ezuf 준비표`로 엽니다. 40명까지 음식 버프·영약·영구 마법부여를 한 화면에서 볼 수 있습니다. 음식은 식사 후 남는 버프를 뜻합니다. 마법부여는 머리·어깨·등·가슴·손목·손·다리·발·주무기에서 **적용된 수 / 확인한 착용 부위 수**로 표시합니다. 일부 장비만 읽혔으면 숫자 옆에 **미확인**이 붙습니다. 오프라인, 거리 밖, 전투 제한 또는 살펴보기 응답 대기 중에는 확인할 수 없는 항목을 **미확인**으로 표시합니다.
+- 준비표 위의 **음식 없음 · 영약 없음 · 마부 누락 · 미확인** 숫자를 누르면 해당 공대원만 보입니다. 같은 숫자를 다시 누르거나 **전체**를 누르면 전체 명단으로 돌아갑니다. 숫자는 항상 전체 공대 기준으로 갱신됩니다. 미확인 항목이 여럿이어도 한 사람으로 세며, 확인된 누락이 따로 있는 사람은 두 목록에 모두 나옵니다.
+- 공대원의 **마법부여** 칸에 마우스를 올리면 **마부 누락 부위**와 **미확인 부위**가 따로 나옵니다. 착용하지 않은 것으로 확인된 부위는 두 목록에서 제외합니다.
+- 음식·영약 칸에는 남은 시간이 분:초로 표시됩니다. 기본 3분 이하이면 노란색입니다. `/ezuf` 설정의 **준비표 음식·영약 만료 강조**에서 1~10분을 고르거나 강조를 끌 수 있습니다. 버프만 확인되고 만료 시각을 알 수 없으면 **있음**으로 표시합니다.
 - 내 캐릭터 · 대상 · 대상의 대상 · 주시 대상 · 소환수 · 파티(나 + 4명) · 공격대(40명). 각각 켜고 끌 수 있습니다.
 - **공격대 프레임**: 공격대에 들어가면 1~8 파티가 옆으로 나란히 나옵니다(파티 이름은 사람이 있는 파티만). 칸마다 이름(직업 색)·역할·징표·부족 체력, 디버프 3개(내가 해제할 수 있는 것 먼저)와 해제할 수 있는 디버프의 종류 색 테두리, 얇은 마나·기력 바, 사거리 밖은 흐리게, 내 대상은 흰 테두리. 파티원이 들어오고 나가거나 파티를 옮겨도 전투 중에 바로 따라갑니다. 켜 둔 동안 게임 기본 공격대 프레임은 숨기고, 옆의 공격대 도구 창은 그대로 둡니다. 설정에서 디버프·마나 바·체력 글자를 고릅니다.
 - 왼쪽 클릭은 대상 선택, 오른쪽 클릭은 메뉴입니다. 마우스를 올리면 툴팁이 나옵니다.
@@ -78,6 +82,10 @@ Clean EzWoW-style player, target, target of target, focus, pet, party and raid f
 > In-game screenshots with the addon set to English. The game client is Korean, so game text such as zone, item and spell names stays Korean. Character and player names and chat text are blurred.
 
 ### Frames
+- **Readiness** above the raid frames (or `/ezuf ready`) shows food buffs, flasks and permanent enchants for up to 40 members. Enchants are counted as **enchanted / verified equipped slots** across the head, shoulders, back, chest, wrists, hands, legs, feet and main hand. A partial count is marked **Unknown**. Offline, out-of-range, combat-restricted or pending observations also show **Unknown** for the affected columns.
+- Click **No food**, **No flask**, **Missing enchants** or **Unknown** above the roster to show matching members. Click the selected count again or choose **All** to restore the roster. Counts always reflect the whole group. A member with several unknown fields counts once under Unknown and may also appear under a separately confirmed omission.
+- Hover over a member’s **Enchants** value to see slots with confirmed missing enchants and a separate list of unverified slots. Known empty slots are omitted from both lists.
+- Food and flask cells show minutes and seconds remaining. They turn yellow at 3 minutes by default. In `/ezuf` settings, **Readiness food/flask warning** lets you choose 1–10 minutes or turn highlighting off. A confirmed buff with no readable expiry shows **Active**.
 - Player, target, target of target, focus, pet, party (you + 4) and raid (40). Each can be turned off.
 - **Raid frames**: in a raid, groups 1-8 sit side by side (a group's name shows only when someone is in it). Each slot shows the name in class colour, role, raid marker and missing health, up to 3 debuffs (the ones you can dispel first) with a dispel-type border for those you can dispel, a thin power bar, fades out of range, and a white border on your target. Members joining, leaving or changing groups are followed at once, also in combat. The game's raid frames are hidden while it is on; the raid tools panel stays. Options for debuffs, the power bar and health text.
 - Left-click targets, right-click opens the menu, mouse-over shows the tooltip.

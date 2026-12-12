@@ -28,6 +28,7 @@
 ## SavedVariables: EzWoW_UnitFramesDB, EzWoW_SharedData, EzWoW_ShareStore_UnitFrames
 
 Libs\EzWoWGamePad\GamePad.lua
+Libs\EzWoWSkin\Skin.lua
 Libs\EzWoWShare\Share.lua
 Libs\EzWoWKit\Kit.lua
 Core\Init.lua
@@ -36,6 +37,7 @@ Core\UIKit.lua
 Core\Platform.lua
 Modules\Paint.lua
 Modules\Roles.lua
+Modules\RaidReadiness.lua
 Modules\HealthEffects.lua
 Modules\Auras.lua
 Modules\Castbar.lua

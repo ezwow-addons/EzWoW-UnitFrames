@@ -465,7 +465,7 @@ function R.Pump()
             later(R.WAIT - (t - p.sentAt) + 0.05)
             return
         end
-        S.askedAt[p.guid] = t
+        if not p.equipment then S.askedAt[p.guid] = t end
         S.pending = nil
     end
     if next(S.queue) == nil then return end
@@ -515,14 +515,27 @@ local function want(guid, unit)
     later(0.5)
 end
 
+-- Use the same request slot and throttle as talents, even for a known role.
+function R.RequestEquipment(guid, unit)
+    local t = now()
+    if S.pending or t - S.lastSend < R.MIN_GAP or P.GUID(unit) ~= guid or not canAsk(unit) then return false end
+    S.pending = { guid = guid, unit = unit, sentAt = t, equipment = true }
+    S.lastSend = t
+    local ok = pcall(NotifyInspect, unit)
+    if not ok then S.pending = nil; return false end
+    later(R.WAIT + 0.05)
+    return true
+end
+
 local function onReady(_, _, guid)
     guid = Kit.Str(guid)
     if not guid then return end
     -- an answer for an older request: a newer one is on its way
     if S.reqGUID and S.reqGUID ~= guid then return end
+    if S.reqGUID == guid and ns.Readiness then ns.Readiness.Inspected(guid) end
     S.reqGUID, S.readyGUID = guid, guid
     local p = S.pending
-    if (p and p.guid == guid) or S.queue[guid] then
+    if (p and p.guid == guid and not p.equipment) or S.queue[guid] then
         local unit = unitOf(guid, p and p.unit or S.queue[guid])
         if unit and not readNow(guid, unit) then S.askedAt[guid] = now() end
     end

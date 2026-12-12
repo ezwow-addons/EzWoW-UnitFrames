@@ -575,6 +575,7 @@ local function configure()
     -- members of its group (all five buttons made now, as for the party)
     local raidHolder = S.raidHolder
     raidHolder:SetMovable(true)
+    ns.Readiness.Attach(raidHolder)
     raidHolder:SetClampedToScreen(true)
     raidHolder:Show()
     local rsize = ns.SIZES.raid
